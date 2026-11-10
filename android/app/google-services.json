@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "424321752882",
+    "project_id": "pettycash-2205b",
+    "storage_bucket": "pettycash-2205b.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:424321752882:android:e022ab8872cbecc93c412b",
+        "android_client_info": {
+          "package_name": "com.example.pettycash"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD9JtMBoS-2Cs21Q3fWb0KxecX2Tk9njjQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

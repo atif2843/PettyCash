@@ -25,8 +25,10 @@ class OrganizationMemberRepository {
         .toList();
   }
 
-  Future<bool> inviteMember({
-    required String fullName,
+  Future<OrganizationMemberCreationResult> createMember({
+    required String firstName,
+    required String lastName,
+    required String username,
     required String email,
     required List<String> roles,
   }) async {
@@ -35,7 +37,9 @@ class OrganizationMemberRepository {
       body: {
         'action': 'invite',
         'organizationId': organizationId,
-        'fullName': fullName.trim(),
+        'firstName': firstName.trim(),
+        'lastName': lastName.trim(),
+        'username': username.trim(),
         'email': email.trim(),
         'roles': roles,
       },
@@ -45,12 +49,28 @@ class OrganizationMemberRepository {
       final message = data is Map ? data['error']?.toString() : null;
       throw Exception(message ?? 'The invitation could not be completed.');
     }
-    return data is Map && data['invited'] == true;
+    if (data is! Map || data['success'] != true) {
+      throw Exception('The account could not be created.');
+    }
+    final accountCreated = data['accountCreated'] == true;
+    final temporaryPassword = data['temporaryPassword']?.toString();
+    if (accountCreated &&
+        (temporaryPassword == null || temporaryPassword.isEmpty)) {
+      throw Exception(
+        'The account was created, but its one-time password was not returned. Contact support before retrying.',
+      );
+    }
+    return OrganizationMemberCreationResult(
+      accountCreated: accountCreated,
+      temporaryPassword: temporaryPassword,
+    );
   }
 
   Future<void> updateMember({
     required String memberId,
-    required String fullName,
+    required String firstName,
+    required String lastName,
+    required String username,
     required String email,
     required List<String> roles,
     required bool isActive,
@@ -59,11 +79,39 @@ class OrganizationMemberRepository {
       'action': 'update',
       'organizationId': organizationId,
       'memberId': memberId,
-      'fullName': fullName.trim(),
+      'firstName': firstName.trim(),
+      'lastName': lastName.trim(),
+      'username': username.trim(),
       'email': email.trim(),
       'roles': roles,
       'isActive': isActive,
     });
+  }
+
+  Future<String> resetPassword({required String memberId}) async {
+    final response = await _client.functions.invoke(
+      functionName,
+      body: {
+        'action': 'resetPassword',
+        'organizationId': organizationId,
+        'memberId': memberId,
+      },
+    );
+    if (response.status < 200 || response.status >= 300) {
+      final data = response.data;
+      throw Exception(
+        data is Map
+            ? data['error']?.toString() ??
+                  'The one-time password could not be generated.'
+            : 'The one-time password could not be generated.',
+      );
+    }
+    final data = response.data;
+    final password = data is Map ? data['temporaryPassword']?.toString() : null;
+    if (password == null || password.isEmpty) {
+      throw Exception('The one-time password was not returned.');
+    }
+    return password;
   }
 
   Future<void> _invoke(Map<String, dynamic> body) async {
@@ -82,10 +130,23 @@ class OrganizationMemberRepository {
   }
 }
 
+class OrganizationMemberCreationResult {
+  const OrganizationMemberCreationResult({
+    required this.accountCreated,
+    required this.temporaryPassword,
+  });
+
+  final bool accountCreated;
+  final String? temporaryPassword;
+}
+
 class OrganizationMember {
   const OrganizationMember({
     required this.userId,
     required this.fullName,
+    required this.firstName,
+    required this.lastName,
+    required this.username,
     required this.email,
     required this.roles,
     required this.isActive,
@@ -94,15 +155,26 @@ class OrganizationMember {
 
   final String userId;
   final String fullName;
+  final String firstName;
+  final String lastName;
+  final String username;
   final String email;
   final List<String> roles;
   final bool isActive;
   final DateTime? createdAt;
 
   factory OrganizationMember.fromMap(Map<String, dynamic> map) {
+    final fullName = (map['fullName'] ?? 'User').toString();
+    final nameParts = fullName.trim().split(RegExp(r'\s+'));
     return OrganizationMember(
       userId: (map['userId'] ?? '').toString(),
-      fullName: (map['fullName'] ?? 'User').toString(),
+      fullName: fullName,
+      firstName: (map['firstName'] ?? nameParts.firstOrNull ?? '').toString(),
+      lastName:
+          (map['lastName'] ??
+                  (nameParts.length > 1 ? nameParts.skip(1).join(' ') : ''))
+              .toString(),
+      username: (map['username'] ?? '').toString(),
       email: (map['email'] ?? '').toString(),
       roles: (map['roles'] as List? ?? const [])
           .map((role) => role.toString())

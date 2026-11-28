@@ -1,11 +1,11 @@
 {
-    "name": "pettycash",
-    "short_name": "pettycash",
+    "name": "Mizan",
+    "short_name": "Mizan",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#F7F9F8",
+    "theme_color": "#123B35",
+    "description": "Manage petty cash requests, expenses, and organization funds with Mizan.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

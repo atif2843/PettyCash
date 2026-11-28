@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/sync/cashly_sync_service.dart';
+import '../../../core/widgets/responsive_content.dart';
 import '../../../core/widgets/refreshable_message.dart';
 
 import '../data/cash_repository.dart';
@@ -82,56 +83,59 @@ class _ReconciliationPageState extends State<ReconciliationPage> {
           style: TextStyle(fontWeight: FontWeight.w800),
         ),
       ),
-      body: FutureBuilder<List<Map<String, dynamic>>>(
-        future: _future,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting &&
-              !snapshot.hasData) {
-            return const Center(child: CircularProgressIndicator(color: ink));
-          }
+      body: ResponsiveContent(
+        child: FutureBuilder<List<Map<String, dynamic>>>(
+          future: _future,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting &&
+                !snapshot.hasData) {
+              return const Center(child: CircularProgressIndicator(color: ink));
+            }
 
-          if (snapshot.hasError) {
-            return RefreshableMessage(
+            if (snapshot.hasError) {
+              return RefreshableMessage(
+                onRefresh: _refresh,
+                child: _MessageState(
+                  icon: Icons.lock_outline_rounded,
+                  title: 'Reconciliation unavailable',
+                  message: _friendlyError(snapshot.error),
+                  actionLabel: 'Retry',
+                  onAction: _refresh,
+                ),
+              );
+            }
+
+            final items = snapshot.data ?? const <Map<String, dynamic>>[];
+
+            if (items.isEmpty) {
+              return RefreshableMessage(
+                onRefresh: _refresh,
+                child: const _MessageState(
+                  icon: Icons.receipt_long_outlined,
+                  title: 'No reconciliation items',
+                  message:
+                      'Open allocations and outstanding returns will appear here.',
+                ),
+              );
+            }
+
+            return RefreshIndicator(
+              color: ink,
               onRefresh: _refresh,
-              child: _MessageState(
-                icon: Icons.lock_outline_rounded,
-                title: 'Reconciliation unavailable',
-                message: _friendlyError(snapshot.error),
-                actionLabel: 'Retry',
-                onAction: _refresh,
+              child: ListView.separated(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+                itemCount: items.length,
+                separatorBuilder: (context, index) =>
+                    const SizedBox(height: 12),
+                itemBuilder: (context, index) {
+                  final item = items[index];
+                  return _ReconciliationCard(item: item);
+                },
               ),
             );
-          }
-
-          final items = snapshot.data ?? const <Map<String, dynamic>>[];
-
-          if (items.isEmpty) {
-            return RefreshableMessage(
-              onRefresh: _refresh,
-              child: const _MessageState(
-                icon: Icons.receipt_long_outlined,
-                title: 'No reconciliation items',
-                message:
-                    'Open allocations and outstanding returns will appear here.',
-              ),
-            );
-          }
-
-          return RefreshIndicator(
-            color: ink,
-            onRefresh: _refresh,
-            child: ListView.separated(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
-              itemCount: items.length,
-              separatorBuilder: (context, index) => const SizedBox(height: 12),
-              itemBuilder: (context, index) {
-                final item = items[index];
-                return _ReconciliationCard(item: item);
-              },
-            ),
-          );
-        },
+          },
+        ),
       ),
     );
   }

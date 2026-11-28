@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
+import '../../../core/widgets/responsive_content.dart';
 import '../data/expense_repository.dart';
 
 class ExpenseFormPage extends StatefulWidget {
@@ -386,198 +387,202 @@ class _ExpenseFormPageState extends State<ExpenseFormPage> {
           style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
         ),
       ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator(color: ink))
-          : _loadError != null
-          ? Center(
-              child: Padding(
-                padding: const EdgeInsets.all(28),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      Icons.cloud_off_outlined,
-                      size: 44,
-                      color: muted,
-                    ),
-                    const SizedBox(height: 12),
-                    Text(_loadError!, textAlign: TextAlign.center),
-                    const SizedBox(height: 14),
-                    OutlinedButton(
-                      onPressed: _initialize,
-                      child: const Text('Retry'),
-                    ),
-                  ],
-                ),
-              ),
-            )
-          : _allocations.isEmpty
-          ? const _NoAllocationState()
-          : Form(
-              key: _formKey,
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
-                children: [
-                  _Panel(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'Cash allocation',
-                          style: TextStyle(fontWeight: FontWeight.w800),
-                        ),
-                        const SizedBox(height: 10),
-                        DropdownButtonFormField<String>(
-                          initialValue: _allocationId,
-                          isExpanded: true,
-                          decoration: _decoration('Select allocation'),
-                          items: _allocations.map((allocation) {
-                            final amount = _toInt(
-                              allocation['remaining_minor'],
-                            );
-                            final name = (allocation['allocation_name'] ?? '')
-                                .toString()
-                                .trim();
-                            return DropdownMenuItem(
-                              value: allocation['id'].toString(),
-                              child: Text(
-                                '${name.isEmpty ? 'Cash allocation' : name} | Remaining ${_money(amount)}',
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            );
-                          }).toList(),
-                          onChanged: widget.report == null
-                              ? (value) => setState(() => _allocationId = value)
-                              : null,
-                        ),
-                        const SizedBox(height: 7),
-                        const Text(
-                          'Expenses must belong to cash already received by you.',
-                          style: TextStyle(color: muted, fontSize: 11),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  Row(
+      body: ResponsiveContent(
+        maxWidth: 980,
+        child: _loading
+            ? const Center(child: CircularProgressIndicator(color: ink))
+            : _loadError != null
+            ? Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(28),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Expanded(
-                        child: Text(
-                          'Expense items',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
+                      const Icon(
+                        Icons.cloud_off_outlined,
+                        size: 44,
+                        color: muted,
                       ),
-                      TextButton.icon(
-                        onPressed: () =>
-                            setState(() => _lines.add(_ExpenseDraft())),
-                        icon: const Icon(Icons.add, size: 18),
-                        label: const Text('Add item'),
-                        style: TextButton.styleFrom(foregroundColor: ink),
+                      const SizedBox(height: 12),
+                      Text(_loadError!, textAlign: TextAlign.center),
+                      const SizedBox(height: 14),
+                      OutlinedButton(
+                        onPressed: _initialize,
+                        child: const Text('Retry'),
                       ),
                     ],
                   ),
-                  ...List.generate(
-                    _lines.length,
-                    (index) => _buildLineCard(index),
-                  ),
-                  const SizedBox(height: 14),
-                  _Panel(
-                    child: Row(
+                ),
+              )
+            : _allocations.isEmpty
+            ? const _NoAllocationState()
+            : Form(
+                key: _formKey,
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+                  children: [
+                    _Panel(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Cash allocation',
+                            style: TextStyle(fontWeight: FontWeight.w800),
+                          ),
+                          const SizedBox(height: 10),
+                          DropdownButtonFormField<String>(
+                            initialValue: _allocationId,
+                            isExpanded: true,
+                            decoration: _decoration('Select allocation'),
+                            items: _allocations.map((allocation) {
+                              final amount = _toInt(
+                                allocation['remaining_minor'],
+                              );
+                              final name = (allocation['allocation_name'] ?? '')
+                                  .toString()
+                                  .trim();
+                              return DropdownMenuItem(
+                                value: allocation['id'].toString(),
+                                child: Text(
+                                  '${name.isEmpty ? 'Cash allocation' : name} | Remaining ${_money(amount)}',
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              );
+                            }).toList(),
+                            onChanged: widget.report == null
+                                ? (value) =>
+                                      setState(() => _allocationId = value)
+                                : null,
+                          ),
+                          const SizedBox(height: 7),
+                          const Text(
+                            'Expenses must belong to cash already received by you.',
+                            style: TextStyle(color: muted, fontSize: 11),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Row(
                       children: [
                         const Expanded(
                           child: Text(
-                            'Total expenses',
-                            style: TextStyle(fontWeight: FontWeight.w800),
+                            'Expense items',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                            ),
                           ),
                         ),
-                        Text(
-                          _money(total),
-                          style: const TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w900,
-                          ),
+                        TextButton.icon(
+                          onPressed: () =>
+                              setState(() => _lines.add(_ExpenseDraft())),
+                          icon: const Icon(Icons.add, size: 18),
+                          label: const Text('Add item'),
+                          style: TextButton.styleFrom(foregroundColor: ink),
                         ),
                       ],
                     ),
-                  ),
-                  if (remaining != null && total > remaining) ...[
-                    const SizedBox(height: 10),
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(13),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFFFF1F0),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: const Color(0xFFF3B5B2)),
-                      ),
+                    ...List.generate(
+                      _lines.length,
+                      (index) => _buildLineCard(index),
+                    ),
+                    const SizedBox(height: 14),
+                    _Panel(
                       child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Icon(
-                            Icons.error_outline,
-                            color: Color(0xFFB42318),
-                            size: 19,
-                          ),
-                          const SizedBox(width: 9),
-                          Expanded(
+                          const Expanded(
                             child: Text(
-                              'Your expense total is ${_money(total)}, but only ${_money(remaining)} remains. Reduce the total before saving or submitting.',
-                              style: const TextStyle(
-                                color: Color(0xFF8F1D18),
-                                fontSize: 12,
-                                height: 1.4,
-                                fontWeight: FontWeight.w600,
-                              ),
+                              'Total expenses',
+                              style: TextStyle(fontWeight: FontWeight.w800),
+                            ),
+                          ),
+                          Text(
+                            _money(total),
+                            style: const TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w900,
                             ),
                           ),
                         ],
                       ),
                     ),
-                  ],
-                  const SizedBox(height: 18),
-                  OutlinedButton(
-                    onPressed: _saving || exceedsRemaining
-                        ? null
-                        : () => _save(submit: false),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: ink,
-                      padding: const EdgeInsets.symmetric(vertical: 15),
-                      side: const BorderSide(color: Color(0xFFDDDDDD)),
-                    ),
-                    child: const Text(
-                      'Save as draft',
-                      style: TextStyle(fontWeight: FontWeight.w800),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  FilledButton(
-                    onPressed: _saving || exceedsRemaining
-                        ? null
-                        : () => _save(submit: true),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: ink,
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                    ),
-                    child: _saving
-                        ? const SizedBox(
-                            height: 19,
-                            width: 19,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
+                    if (remaining != null && total > remaining) ...[
+                      const SizedBox(height: 10),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(13),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFFF1F0),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: const Color(0xFFF3B5B2)),
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Icon(
+                              Icons.error_outline,
+                              color: Color(0xFFB42318),
+                              size: 19,
                             ),
-                          )
-                        : const Text(
-                            'Submit expense report',
-                            style: TextStyle(fontWeight: FontWeight.w800),
-                          ),
-                  ),
-                ],
+                            const SizedBox(width: 9),
+                            Expanded(
+                              child: Text(
+                                'Your expense total is ${_money(total)}, but only ${_money(remaining)} remains. Reduce the total before saving or submitting.',
+                                style: const TextStyle(
+                                  color: Color(0xFF8F1D18),
+                                  fontSize: 12,
+                                  height: 1.4,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 18),
+                    OutlinedButton(
+                      onPressed: _saving || exceedsRemaining
+                          ? null
+                          : () => _save(submit: false),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: ink,
+                        padding: const EdgeInsets.symmetric(vertical: 15),
+                        side: const BorderSide(color: Color(0xFFDDDDDD)),
+                      ),
+                      child: const Text(
+                        'Save as draft',
+                        style: TextStyle(fontWeight: FontWeight.w800),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    FilledButton(
+                      onPressed: _saving || exceedsRemaining
+                          ? null
+                          : () => _save(submit: true),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: ink,
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                      ),
+                      child: _saving
+                          ? const SizedBox(
+                              height: 19,
+                              width: 19,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Text(
+                              'Submit expense report',
+                              style: TextStyle(fontWeight: FontWeight.w800),
+                            ),
+                    ),
+                  ],
+                ),
               ),
-            ),
+      ),
     );
   }
 

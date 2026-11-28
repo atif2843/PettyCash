@@ -1,4 +1,4 @@
-# pettycash
+# Mizan
 
 A new Flutter project.
 

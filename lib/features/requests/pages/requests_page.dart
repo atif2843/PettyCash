@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/sync/cashly_sync_service.dart';
+import '../../../core/widgets/responsive_content.dart';
 import '../../../core/widgets/refreshable_message.dart';
 
 import '../data/cash_request_repository.dart';
@@ -112,210 +113,220 @@ class _RequestsPageState extends State<RequestsPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF7F7F7),
-      body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 18, 20, 14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              widget.canReviewRequests
-                                  ? 'Requests to review'
-                                  : 'My requests',
-                              style: const TextStyle(
-                                fontSize: 26,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: -0.8,
-                                color: ink,
+      body: ResponsiveContent(
+        child: SafeArea(
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 18, 20, 14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                widget.canReviewRequests
+                                    ? 'Requests to review'
+                                    : 'My requests',
+                                style: const TextStyle(
+                                  fontSize: 26,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: -0.8,
+                                  color: ink,
+                                ),
                               ),
-                            ),
-                            const SizedBox(height: 5),
-                            Text(
-                              widget.canReviewRequests
-                                  ? 'Review cash requests from your organization'
-                                  : 'Track your petty cash requests',
-                              style: const TextStyle(
-                                fontSize: 13,
-                                color: Color(0xFF888888),
+                              const SizedBox(height: 5),
+                              Text(
+                                widget.canReviewRequests
+                                    ? 'Review cash requests from your organization'
+                                    : 'Track your petty cash requests',
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  color: Color(0xFF888888),
+                                ),
                               ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      if (widget.canCreateRequests)
-                        SizedBox(
-                          height: 46,
-                          child: FilledButton.icon(
-                            onPressed: _createRequest,
-                            icon: const Icon(Icons.add_rounded, size: 19),
-                            label: const Text('New'),
-                            style: FilledButton.styleFrom(
-                              backgroundColor: ink,
-                              foregroundColor: Colors.white,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 15,
-                              ),
-                            ),
+                            ],
                           ),
                         ),
-                    ],
-                  ),
-                  const SizedBox(height: 18),
-                  TextField(
-                    onChanged: (value) =>
-                        setState(() => _search = value.trim()),
-                    decoration: InputDecoration(
-                      hintText: widget.canReviewRequests
-                          ? 'Search by employee, request number or purpose'
-                          : 'Search requests',
-                      prefixIcon: const Icon(Icons.search_rounded),
-                      filled: true,
-                      fillColor: Colors.white,
-                      contentPadding: const EdgeInsets.symmetric(vertical: 14),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(15),
-                        borderSide: const BorderSide(color: Color(0xFFEAEAEA)),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(15),
-                        borderSide: const BorderSide(color: Color(0xFFEAEAEA)),
+                        if (widget.canCreateRequests)
+                          SizedBox(
+                            height: 46,
+                            child: FilledButton.icon(
+                              onPressed: _createRequest,
+                              icon: const Icon(Icons.add_rounded, size: 19),
+                              label: const Text('New'),
+                              style: FilledButton.styleFrom(
+                                backgroundColor: ink,
+                                foregroundColor: Colors.white,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 15,
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 18),
+                    TextField(
+                      onChanged: (value) =>
+                          setState(() => _search = value.trim()),
+                      decoration: InputDecoration(
+                        hintText: widget.canReviewRequests
+                            ? 'Search by employee, request number or purpose'
+                            : 'Search requests',
+                        prefixIcon: const Icon(Icons.search_rounded),
+                        filled: true,
+                        fillColor: Colors.white,
+                        contentPadding: const EdgeInsets.symmetric(
+                          vertical: 14,
+                        ),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(15),
+                          borderSide: const BorderSide(
+                            color: Color(0xFFEAEAEA),
+                          ),
+                        ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(15),
+                          borderSide: const BorderSide(
+                            color: Color(0xFFEAEAEA),
+                          ),
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 14),
-                  SizedBox(
-                    height: 38,
-                    child: ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      itemCount: filters.length,
-                      separatorBuilder: (_, _) => const SizedBox(width: 8),
-                      itemBuilder: (context, index) {
-                        final item = filters[index];
-                        final selected = item == _filter;
-                        return ChoiceChip(
-                          label: Text(item),
-                          selected: selected,
-                          onSelected: (_) => setState(() => _filter = item),
-                          selectedColor: ink,
-                          backgroundColor: Colors.white,
-                          labelStyle: TextStyle(
-                            color: selected ? Colors.white : ink,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                          ),
-                          side: BorderSide(
-                            color: selected ? ink : const Color(0xFFE5E5E5),
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(30),
-                          ),
-                          showCheckmark: false,
-                        );
-                      },
+                    const SizedBox(height: 14),
+                    SizedBox(
+                      height: 38,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        itemCount: filters.length,
+                        separatorBuilder: (_, _) => const SizedBox(width: 8),
+                        itemBuilder: (context, index) {
+                          final item = filters[index];
+                          final selected = item == _filter;
+                          return ChoiceChip(
+                            label: Text(item),
+                            selected: selected,
+                            onSelected: (_) => setState(() => _filter = item),
+                            selectedColor: ink,
+                            backgroundColor: Colors.white,
+                            labelStyle: TextStyle(
+                              color: selected ? Colors.white : ink,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
+                            side: BorderSide(
+                              color: selected ? ink : const Color(0xFFE5E5E5),
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(30),
+                            ),
+                            showCheckmark: false,
+                          );
+                        },
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-            Expanded(
-              child: FutureBuilder<List<CashRequest>>(
-                future: _requestsFuture,
-                builder: (context, snapshot) {
-                  if (snapshot.connectionState == ConnectionState.waiting &&
-                      !snapshot.hasData) {
-                    return const Center(
-                      child: CircularProgressIndicator(color: ink),
-                    );
-                  }
-                  if (snapshot.hasError) {
-                    return RefreshableMessage(
+              Expanded(
+                child: FutureBuilder<List<CashRequest>>(
+                  future: _requestsFuture,
+                  builder: (context, snapshot) {
+                    if (snapshot.connectionState == ConnectionState.waiting &&
+                        !snapshot.hasData) {
+                      return const Center(
+                        child: CircularProgressIndicator(color: ink),
+                      );
+                    }
+                    if (snapshot.hasError) {
+                      return RefreshableMessage(
+                        onRefresh: _refresh,
+                        child: _MessageState(
+                          icon: Icons.cloud_off_outlined,
+                          title: 'Could not load requests',
+                          message: _friendlyError(snapshot.error),
+                          actionLabel: 'Try again',
+                          onAction: _refresh,
+                        ),
+                      );
+                    }
+
+                    final all = snapshot.data ?? const <CashRequest>[];
+                    final filtered = all.where((request) {
+                      final query = _search.toLowerCase();
+                      final matchesSearch =
+                          query.isEmpty ||
+                          request.requestNumber.toLowerCase().contains(query) ||
+                          request.purpose.toLowerCase().contains(query) ||
+                          request.requesterName.toLowerCase().contains(query) ||
+                          (request.category ?? '').toLowerCase().contains(
+                            query,
+                          );
+                      return _matchesFilter(request) && matchesSearch;
+                    }).toList();
+
+                    if (all.isEmpty) {
+                      return RefreshableMessage(
+                        onRefresh: _refresh,
+                        child: _MessageState(
+                          icon: Icons.request_quote_outlined,
+                          title: 'No requests yet',
+                          message: widget.canCreateRequests
+                              ? 'Create your first cash request to get started.'
+                              : widget.canReviewRequests
+                              ? 'No employee requests are available to review.'
+                              : 'Your cash requests will appear here.',
+                          actionLabel: widget.canCreateRequests
+                              ? 'Create request'
+                              : null,
+                          onAction: widget.canCreateRequests
+                              ? _createRequest
+                              : null,
+                        ),
+                      );
+                    }
+
+                    if (filtered.isEmpty) {
+                      return RefreshableMessage(
+                        onRefresh: _refresh,
+                        child: const _MessageState(
+                          icon: Icons.search_off_rounded,
+                          title: 'No matching requests',
+                          message: 'Try another search or status filter.',
+                        ),
+                      );
+                    }
+
+                    return RefreshIndicator(
                       onRefresh: _refresh,
-                      child: _MessageState(
-                        icon: Icons.cloud_off_outlined,
-                        title: 'Could not load requests',
-                        message: _friendlyError(snapshot.error),
-                        actionLabel: 'Try again',
-                        onAction: _refresh,
+                      color: ink,
+                      child: ListView.separated(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
+                        itemCount: filtered.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 11),
+                        itemBuilder: (context, index) {
+                          final request = filtered[index];
+                          return RequestCard(
+                            request: request,
+                            onTap: () => _openDetails(request),
+                          );
+                        },
                       ),
                     );
-                  }
-
-                  final all = snapshot.data ?? const <CashRequest>[];
-                  final filtered = all.where((request) {
-                    final query = _search.toLowerCase();
-                    final matchesSearch =
-                        query.isEmpty ||
-                        request.requestNumber.toLowerCase().contains(query) ||
-                        request.purpose.toLowerCase().contains(query) ||
-                        request.requesterName.toLowerCase().contains(query) ||
-                        (request.category ?? '').toLowerCase().contains(query);
-                    return _matchesFilter(request) && matchesSearch;
-                  }).toList();
-
-                  if (all.isEmpty) {
-                    return RefreshableMessage(
-                      onRefresh: _refresh,
-                      child: _MessageState(
-                        icon: Icons.request_quote_outlined,
-                        title: 'No requests yet',
-                        message: widget.canCreateRequests
-                            ? 'Create your first cash request to get started.'
-                            : widget.canReviewRequests
-                            ? 'No employee requests are available to review.'
-                            : 'Your cash requests will appear here.',
-                        actionLabel: widget.canCreateRequests
-                            ? 'Create request'
-                            : null,
-                        onAction: widget.canCreateRequests
-                            ? _createRequest
-                            : null,
-                      ),
-                    );
-                  }
-
-                  if (filtered.isEmpty) {
-                    return RefreshableMessage(
-                      onRefresh: _refresh,
-                      child: const _MessageState(
-                        icon: Icons.search_off_rounded,
-                        title: 'No matching requests',
-                        message: 'Try another search or status filter.',
-                      ),
-                    );
-                  }
-
-                  return RefreshIndicator(
-                    onRefresh: _refresh,
-                    color: ink,
-                    child: ListView.separated(
-                      physics: const AlwaysScrollableScrollPhysics(),
-                      padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
-                      itemCount: filtered.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 11),
-                      itemBuilder: (context, index) {
-                        final request = filtered[index];
-                        return RequestCard(
-                          request: request,
-                          onTap: () => _openDetails(request),
-                        );
-                      },
-                    ),
-                  );
-                },
+                  },
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

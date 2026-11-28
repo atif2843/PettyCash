@@ -1,6 +1,7 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
+import '../../../core/widgets/responsive_content.dart';
 import '../data/cash_request_repository.dart';
 import '../models/cash_request.dart';
 
@@ -77,146 +78,154 @@ class _CashRequestFormPageState extends State<CashRequestFormPage> {
           style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
         ),
       ),
-      body: Form(
-        key: _formKey,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 10, 20, 28),
-          children: [
-            _IntroCard(editing: _isEditing),
-            const SizedBox(height: 22),
-            const _FieldLabel('Amount requested'),
-            const SizedBox(height: 8),
-            TextFormField(
-              controller: _amountController,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
+      body: ResponsiveContent(
+        maxWidth: 900,
+        child: Form(
+          key: _formKey,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(20, 10, 20, 28),
+            children: [
+              _IntroCard(editing: _isEditing),
+              const SizedBox(height: 22),
+              const _FieldLabel('Amount requested'),
+              const SizedBox(height: 8),
+              TextFormField(
+                controller: _amountController,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                textInputAction: TextInputAction.next,
+                decoration: _decoration(
+                  hint: '0.00',
+                  prefix: const Padding(
+                    padding: EdgeInsets.only(left: 14, right: 10),
+                    child: Center(
+                      widthFactor: 1,
+                      child: Text(
+                        'SAR',
+                        style: TextStyle(
+                          color: ink,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                validator: _validateAmount,
               ),
-              textInputAction: TextInputAction.next,
-              decoration: _decoration(
-                hint: '0.00',
-                prefix: const Padding(
-                  padding: EdgeInsets.only(left: 14, right: 10),
-                  child: Center(
-                    widthFactor: 1,
-                    child: Text(
-                      'SAR',
-                      style: TextStyle(color: ink, fontWeight: FontWeight.w800),
+              const SizedBox(height: 19),
+              const _FieldLabel('Purpose'),
+              const SizedBox(height: 8),
+              TextFormField(
+                controller: _purposeController,
+                minLines: 3,
+                maxLines: 5,
+                maxLength: 500,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: _decoration(
+                  hint: 'Explain why you need the cash...',
+                ),
+                validator: (value) {
+                  final text = value?.trim() ?? '';
+                  if (text.isEmpty) return 'Please enter the request purpose.';
+                  if (text.length > 500) return 'Maximum 500 characters.';
+                  return null;
+                },
+              ),
+              const SizedBox(height: 6),
+              const _FieldLabel('Category'),
+              const SizedBox(height: 8),
+              DropdownButtonFormField<String>(
+                initialValue: _category,
+                decoration: _decoration(hint: 'Select a category'),
+                items: categoryOptions
+                    .map(
+                      (value) =>
+                          DropdownMenuItem(value: value, child: Text(value)),
+                    )
+                    .toList(),
+                onChanged: (value) => setState(() => _category = value),
+              ),
+              const SizedBox(height: 19),
+              const _FieldLabel('Required by'),
+              const SizedBox(height: 8),
+              InkWell(
+                onTap: _selectDate,
+                borderRadius: BorderRadius.circular(14),
+                child: InputDecorator(
+                  decoration: _decoration(
+                    hint: 'Select date',
+                    suffix: const Icon(Icons.calendar_month_outlined),
+                  ),
+                  child: Text(
+                    _neededBy == null ? 'Select date' : _formatDate(_neededBy!),
+                    style: TextStyle(
+                      color: _neededBy == null ? const Color(0xFF999999) : ink,
+                      fontSize: 14,
                     ),
                   ),
                 ),
               ),
-              validator: _validateAmount,
-            ),
-            const SizedBox(height: 19),
-            const _FieldLabel('Purpose'),
-            const SizedBox(height: 8),
-            TextFormField(
-              controller: _purposeController,
-              minLines: 3,
-              maxLines: 5,
-              maxLength: 500,
-              textCapitalization: TextCapitalization.sentences,
-              decoration: _decoration(hint: 'Explain why you need the cash...'),
-              validator: (value) {
-                final text = value?.trim() ?? '';
-                if (text.isEmpty) return 'Please enter the request purpose.';
-                if (text.length > 500) return 'Maximum 500 characters.';
-                return null;
-              },
-            ),
-            const SizedBox(height: 6),
-            const _FieldLabel('Category'),
-            const SizedBox(height: 8),
-            DropdownButtonFormField<String>(
-              initialValue: _category,
-              decoration: _decoration(hint: 'Select a category'),
-              items: categoryOptions
-                  .map(
-                    (value) =>
-                        DropdownMenuItem(value: value, child: Text(value)),
-                  )
-                  .toList(),
-              onChanged: (value) => setState(() => _category = value),
-            ),
-            const SizedBox(height: 19),
-            const _FieldLabel('Required by'),
-            const SizedBox(height: 8),
-            InkWell(
-              onTap: _selectDate,
-              borderRadius: BorderRadius.circular(14),
-              child: InputDecorator(
-                decoration: _decoration(
-                  hint: 'Select date',
-                  suffix: const Icon(Icons.calendar_month_outlined),
-                ),
-                child: Text(
-                  _neededBy == null ? 'Select date' : _formatDate(_neededBy!),
-                  style: TextStyle(
-                    color: _neededBy == null ? const Color(0xFF999999) : ink,
-                    fontSize: 14,
-                  ),
-                ),
+              const SizedBox(height: 21),
+              const _FieldLabel('Supporting document'),
+              const SizedBox(height: 8),
+              _AttachmentPicker(
+                file: _pickedFile,
+                onPick: _pickFile,
+                onRemove: () => setState(() => _pickedFile = null),
               ),
-            ),
-            const SizedBox(height: 21),
-            const _FieldLabel('Supporting document'),
-            const SizedBox(height: 8),
-            _AttachmentPicker(
-              file: _pickedFile,
-              onPick: _pickFile,
-              onRemove: () => setState(() => _pickedFile = null),
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'PDF, JPG, PNG or WEBP · Maximum 10 MB',
-              style: TextStyle(color: Color(0xFF999999), fontSize: 11),
-            ),
-            const SizedBox(height: 26),
-            SizedBox(
-              height: 54,
-              child: FilledButton(
-                onPressed: _saving ? null : () => _save(submit: true),
-                style: FilledButton.styleFrom(
-                  backgroundColor: ink,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(15),
+              const SizedBox(height: 8),
+              const Text(
+                'PDF, JPG, PNG or WEBP · Maximum 10 MB',
+                style: TextStyle(color: Color(0xFF999999), fontSize: 11),
+              ),
+              const SizedBox(height: 26),
+              SizedBox(
+                height: 54,
+                child: FilledButton(
+                  onPressed: _saving ? null : () => _save(submit: true),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: ink,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(15),
+                    ),
                   ),
-                ),
-                child: _saving
-                    ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white,
+                  child: _saving
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Text(
+                          'Submit request',
+                          style: TextStyle(fontWeight: FontWeight.w800),
                         ),
-                      )
-                    : const Text(
-                        'Submit request',
-                        style: TextStyle(fontWeight: FontWeight.w800),
-                      ),
+                ),
               ),
-            ),
-            const SizedBox(height: 10),
-            SizedBox(
-              height: 52,
-              child: OutlinedButton(
-                onPressed: _saving ? null : () => _save(submit: false),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: ink,
-                  side: const BorderSide(color: Color(0xFFDADADA)),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(15),
+              const SizedBox(height: 10),
+              SizedBox(
+                height: 52,
+                child: OutlinedButton(
+                  onPressed: _saving ? null : () => _save(submit: false),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: ink,
+                    side: const BorderSide(color: Color(0xFFDADADA)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(15),
+                    ),
+                  ),
+                  child: const Text(
+                    'Save as draft',
+                    style: TextStyle(fontWeight: FontWeight.w700),
                   ),
                 ),
-                child: const Text(
-                  'Save as draft',
-                  style: TextStyle(fontWeight: FontWeight.w700),
-                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

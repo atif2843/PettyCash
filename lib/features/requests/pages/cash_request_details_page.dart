@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/sync/cashly_sync_service.dart';
+import '../../../core/widgets/responsive_content.dart';
 import '../../../core/widgets/refreshable_message.dart';
 
 import '../data/cash_request_repository.dart';
@@ -91,217 +92,224 @@ class _CashRequestDetailsPageState extends State<CashRequestDetailsPage> {
           style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
         ),
       ),
-      body: FutureBuilder<_DetailsData>(
-        future: _detailsFuture,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting &&
-              !snapshot.hasData) {
-            return const Center(
-              child: CircularProgressIndicator(color: Color(0xFF111111)),
-            );
-          }
-          if (snapshot.hasError) {
-            return RefreshableMessage(
-              onRefresh: _refresh,
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.error_outline, size: 42),
-                    const SizedBox(height: 12),
-                    const Text(
-                      'Unable to load request details',
-                      style: TextStyle(fontWeight: FontWeight.w800),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      snapshot.error.toString(),
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(color: Color(0xFF888888)),
-                    ),
-                    const SizedBox(height: 15),
-                    OutlinedButton(
-                      onPressed: _refresh,
-                      child: const Text('Try again'),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          }
-
-          final data = snapshot.data!;
-          final request = data.request;
-          final hasReturnDecision = data.approvals.any(
-            (approval) => approval['decision'] == 'returned_for_correction',
-          );
-          return RefreshIndicator(
-            onRefresh: _refresh,
-            color: const Color(0xFF111111),
-            child: ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
-              children: [
-                _AmountHeader(request: request),
-                const SizedBox(height: 15),
-                _InfoCard(
-                  title: 'Request information',
-                  children: [
-                    if (widget.canReviewRequests)
-                      _InfoRow('Requested by', request.requesterName),
-                    _InfoRow('Purpose', request.purpose),
-                    _InfoRow('Category', request.category ?? 'Not specified'),
-                    _InfoRow(
-                      'Required by',
-                      request.neededBy == null
-                          ? 'Not specified'
-                          : _date(request.neededBy!),
-                    ),
-                    _InfoRow('Created', _date(request.createdAt)),
-                    if (request.submittedAt != null)
-                      _InfoRow('Submitted', _date(request.submittedAt!)),
-                  ],
-                ),
-                if (request.status == 'returned_for_correction' &&
-                    !hasReturnDecision) ...[
-                  const SizedBox(height: 15),
-                  const _InfoCard(
-                    title: 'Admin comment',
+      body: ResponsiveContent(
+        maxWidth: 1100,
+        child: FutureBuilder<_DetailsData>(
+          future: _detailsFuture,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting &&
+                !snapshot.hasData) {
+              return const Center(
+                child: CircularProgressIndicator(color: Color(0xFF111111)),
+              );
+            }
+            if (snapshot.hasError) {
+              return RefreshableMessage(
+                onRefresh: _refresh,
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
+                      const Icon(Icons.error_outline, size: 42),
+                      const SizedBox(height: 12),
+                      const Text(
+                        'Unable to load request details',
+                        style: TextStyle(fontWeight: FontWeight.w800),
+                      ),
+                      const SizedBox(height: 8),
                       Text(
-                        'No comments added by admin',
-                        style: TextStyle(
-                          color: Color(0xFF555555),
-                          fontSize: 13,
-                          height: 1.4,
-                        ),
+                        snapshot.error.toString(),
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(color: Color(0xFF888888)),
+                      ),
+                      const SizedBox(height: 15),
+                      OutlinedButton(
+                        onPressed: _refresh,
+                        child: const Text('Try again'),
                       ),
                     ],
                   ),
-                ],
-                const SizedBox(height: 15),
-                _InfoCard(
-                  title: 'Approval history',
-                  children: [
-                    if (data.approvals.isEmpty)
-                      const Padding(
-                        padding: EdgeInsets.symmetric(vertical: 8),
-                        child: Text(
-                          'No approval activity yet.',
+                ),
+              );
+            }
+
+            final data = snapshot.data!;
+            final request = data.request;
+            final hasReturnDecision = data.approvals.any(
+              (approval) => approval['decision'] == 'returned_for_correction',
+            );
+            return RefreshIndicator(
+              onRefresh: _refresh,
+              color: const Color(0xFF111111),
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+                children: [
+                  _AmountHeader(request: request),
+                  const SizedBox(height: 15),
+                  _InfoCard(
+                    title: 'Request information',
+                    children: [
+                      if (widget.canReviewRequests)
+                        _InfoRow('Requested by', request.requesterName),
+                      _InfoRow('Purpose', request.purpose),
+                      _InfoRow('Category', request.category ?? 'Not specified'),
+                      _InfoRow(
+                        'Required by',
+                        request.neededBy == null
+                            ? 'Not specified'
+                            : _date(request.neededBy!),
+                      ),
+                      _InfoRow('Created', _date(request.createdAt)),
+                      if (request.submittedAt != null)
+                        _InfoRow('Submitted', _date(request.submittedAt!)),
+                    ],
+                  ),
+                  if (request.status == 'returned_for_correction' &&
+                      !hasReturnDecision) ...[
+                    const SizedBox(height: 15),
+                    const _InfoCard(
+                      title: 'Admin comment',
+                      children: [
+                        Text(
+                          'No comments added by admin',
+                          style: TextStyle(
+                            color: Color(0xFF555555),
+                            fontSize: 13,
+                            height: 1.4,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                  const SizedBox(height: 15),
+                  _InfoCard(
+                    title: 'Approval history',
+                    children: [
+                      if (data.approvals.isEmpty)
+                        const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 8),
+                          child: Text(
+                            'No approval activity yet.',
+                            style: TextStyle(
+                              color: Color(0xFF888888),
+                              fontSize: 13,
+                            ),
+                          ),
+                        )
+                      else
+                        ...data.approvals.map(
+                          (approval) => _ApprovalItem(approval: approval),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 15),
+                  _InfoCard(
+                    title: 'Supporting documents',
+                    children: [
+                      if (data.attachments.isEmpty)
+                        const Text(
+                          'No documents attached.',
                           style: TextStyle(
                             color: Color(0xFF888888),
                             fontSize: 13,
                           ),
-                        ),
-                      )
-                    else
-                      ...data.approvals.map(
-                        (approval) => _ApprovalItem(approval: approval),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 15),
-                _InfoCard(
-                  title: 'Supporting documents',
-                  children: [
-                    if (data.attachments.isEmpty)
-                      const Text(
-                        'No documents attached.',
-                        style: TextStyle(
-                          color: Color(0xFF888888),
-                          fontSize: 13,
-                        ),
-                      )
-                    else
-                      ...data.attachments.map(
-                        (attachment) => _AttachmentItem(
-                          attachment: attachment,
-                          onTap: () => _openAttachment(attachment),
-                        ),
-                      ),
-                  ],
-                ),
-                if (widget.canReviewRequests &&
-                    request.status == 'pending_approval') ...[
-                  const SizedBox(height: 18),
-                  const Text(
-                    'Review decision',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-                  ),
-                  const SizedBox(height: 10),
-                  SizedBox(
-                    width: double.infinity,
-                    height: 50,
-                    child: FilledButton.icon(
-                      onPressed: _isDeciding
-                          ? null
-                          : () => _submitDecision('approved'),
-                      icon: const Icon(Icons.check_circle_outline),
-                      label: const Text('Approve request'),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFF16794A),
-                        foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(13),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 9),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton(
-                          onPressed: _isDeciding
-                              ? null
-                              : () =>
-                                    _submitDecision('returned_for_correction'),
-                          child: const Text('Return for changes'),
-                        ),
-                      ),
-                      const SizedBox(width: 9),
-                      Expanded(
-                        child: OutlinedButton(
-                          onPressed: _isDeciding
-                              ? null
-                              : () => _submitDecision('rejected'),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: const Color(0xFFB42318),
-                            side: const BorderSide(color: Color(0xFFE7B7B3)),
+                        )
+                      else
+                        ...data.attachments.map(
+                          (attachment) => _AttachmentItem(
+                            attachment: attachment,
+                            onTap: () => _openAttachment(attachment),
                           ),
-                          child: const Text('Reject'),
                         ),
-                      ),
                     ],
                   ),
-                  if (_isDeciding) ...[
-                    const SizedBox(height: 12),
-                    const Center(child: CircularProgressIndicator()),
-                  ],
-                ],
-                if (widget.canCreateRequests && request.canEdit) ...[
-                  const SizedBox(height: 18),
-                  SizedBox(
-                    height: 52,
-                    child: FilledButton.icon(
-                      onPressed: () => _edit(request),
-                      icon: const Icon(Icons.edit_outlined, size: 18),
-                      label: const Text('Edit request'),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: const Color(0xFF111111),
-                        foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
+                  if (widget.canReviewRequests &&
+                      request.status == 'pending_approval') ...[
+                    const SizedBox(height: 18),
+                    const Text(
+                      'Review decision',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      width: double.infinity,
+                      height: 50,
+                      child: FilledButton.icon(
+                        onPressed: _isDeciding
+                            ? null
+                            : () => _submitDecision('approved'),
+                        icon: const Icon(Icons.check_circle_outline),
+                        label: const Text('Approve request'),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFF16794A),
+                          foregroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(13),
+                          ),
                         ),
                       ),
                     ),
-                  ),
+                    const SizedBox(height: 9),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: _isDeciding
+                                ? null
+                                : () => _submitDecision(
+                                    'returned_for_correction',
+                                  ),
+                            child: const Text('Return for changes'),
+                          ),
+                        ),
+                        const SizedBox(width: 9),
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: _isDeciding
+                                ? null
+                                : () => _submitDecision('rejected'),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: const Color(0xFFB42318),
+                              side: const BorderSide(color: Color(0xFFE7B7B3)),
+                            ),
+                            child: const Text('Reject'),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (_isDeciding) ...[
+                      const SizedBox(height: 12),
+                      const Center(child: CircularProgressIndicator()),
+                    ],
+                  ],
+                  if (widget.canCreateRequests && request.canEdit) ...[
+                    const SizedBox(height: 18),
+                    SizedBox(
+                      height: 52,
+                      child: FilledButton.icon(
+                        onPressed: () => _edit(request),
+                        icon: const Icon(Icons.edit_outlined, size: 18),
+                        label: const Text('Edit request'),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFF111111),
+                          foregroundColor: Colors.white,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ],
-              ],
-            ),
-          );
-        },
+              ),
+            );
+          },
+        ),
       ),
     );
   }

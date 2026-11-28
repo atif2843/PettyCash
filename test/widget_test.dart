@@ -21,8 +21,8 @@ void main() {
     );
   });
 
-  testWidgets('Cashly app loads the login screen', (tester) async {
-    await tester.pumpWidget(const CashlyApp());
+  testWidgets('Mizan app loads the login screen', (tester) async {
+    await tester.pumpWidget(const MizanApp());
 
     expect(find.text('Welcome back!'), findsOneWidget);
   });

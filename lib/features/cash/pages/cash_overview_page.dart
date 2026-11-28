@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/sync/cashly_sync_service.dart';
+import '../../../core/widgets/responsive_content.dart';
 import '../../../core/widgets/refreshable_message.dart';
 
 import '../../auth/auth_service.dart';
@@ -118,227 +119,124 @@ class _CashOverviewPageState extends State<CashOverviewPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF7F7F7),
-      body: SafeArea(
-        child: FutureBuilder<_CashOverviewData>(
-          future: _future,
-          builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting &&
-                !snapshot.hasData) {
-              return const Center(child: CircularProgressIndicator(color: ink));
-            }
+      body: ResponsiveContent(
+        child: SafeArea(
+          child: FutureBuilder<_CashOverviewData>(
+            future: _future,
+            builder: (context, snapshot) {
+              if (snapshot.connectionState == ConnectionState.waiting &&
+                  !snapshot.hasData) {
+                return const Center(
+                  child: CircularProgressIndicator(color: ink),
+                );
+              }
 
-            if (snapshot.hasError) {
-              return RefreshableMessage(
+              if (snapshot.hasError) {
+                return RefreshableMessage(
+                  onRefresh: _refresh,
+                  child: _MessageState(
+                    icon: Icons.lock_outline_rounded,
+                    title: 'Cash access unavailable',
+                    message: _friendlyError(snapshot.error),
+                    actionLabel: 'Retry',
+                    onAction: _refresh,
+                  ),
+                );
+              }
+
+              final data = snapshot.data!;
+
+              return RefreshIndicator(
+                color: ink,
                 onRefresh: _refresh,
-                child: _MessageState(
-                  icon: Icons.lock_outline_rounded,
-                  title: 'Cash access unavailable',
-                  message: _friendlyError(snapshot.error),
-                  actionLabel: 'Retry',
-                  onAction: _refresh,
-                ),
-              );
-            }
-
-            final data = snapshot.data!;
-
-            return RefreshIndicator(
-              color: ink,
-              onRefresh: _refresh,
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 18, 20, 30),
-                physics: const AlwaysScrollableScrollPhysics(),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Cash overview',
-                      style: const TextStyle(
-                        fontSize: 26,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.8,
-                        color: ink,
-                      ),
-                    ),
-                    const SizedBox(height: 5),
-                    Text(
-                      widget.organization.canViewCashAccounts
-                          ? 'Track organization cash and active cash accounts'
-                          : 'Track your wallet and active cash accounts',
-                      style: TextStyle(fontSize: 13, color: Color(0xFF888888)),
-                    ),
-                    const SizedBox(height: 18),
-                    _SummaryGrid(
-                      currencyCode: data.currencyCode,
-                      currentlyHeld: data.currentlyHeld,
-                      disbursed: data.disbursed,
-                      reportedExpenses: data.reportedExpenses,
-                      notYetIssued: data.notYetIssued,
-                    ),
-                    const SizedBox(height: 18),
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(18),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: const Color(0xFFEAEAEA)),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'Wallet snapshot',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w800,
-                              color: ink,
-                            ),
-                          ),
-                          const SizedBox(height: 14),
-                          _MetricRow(
-                            label: 'Currently held',
-                            amount: CashRepository.formatMoney(
-                              data.currentlyHeld,
-                              currency: data.currencyCode,
-                            ),
-                          ),
-                          _MetricRow(
-                            label: 'Disbursed',
-                            amount: CashRepository.formatMoney(
-                              data.disbursed,
-                              currency: data.currencyCode,
-                            ),
-                          ),
-                          _MetricRow(
-                            label: 'Reported expenses',
-                            amount: CashRepository.formatMoney(
-                              data.reportedExpenses,
-                              currency: data.currencyCode,
-                            ),
-                          ),
-                          _MetricRow(
-                            label: 'Available for issuance',
-                            amount: CashRepository.formatMoney(
-                              data.notYetIssued,
-                              currency: data.currencyCode,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 18),
-                    const Text(
-                      'Operations',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                        color: ink,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    ...() {
-                      final actions = <Widget>[];
-                      if (widget.organization.canViewCashAccounts) {
-                        actions.add(
-                          _QuickActionButton(
-                            icon: Icons.account_balance_wallet_outlined,
-                            label: 'Accounts',
-                            onTap: () {
-                              Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (_) => CashAccountsPage(
-                                    organizationId: widget.organizationId,
-                                    userId: widget.userId,
-                                    organization: widget.organization,
-                                  ),
-                                ),
-                              );
-                            },
-                          ),
-                        );
-                      }
-                      if (widget.organization.canViewOwnCashWallet) {
-                        actions.add(
-                          _QuickActionButton(
-                            icon: Icons.account_balance_wallet_rounded,
-                            label: 'My wallet',
-                            onTap: () {
-                              Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (_) => MyWalletPage(
-                                    organizationId: widget.organizationId,
-                                    userId: widget.userId,
-                                  ),
-                                ),
-                              );
-                            },
-                          ),
-                        );
-                      }
-                      if (widget.organization.canDisburseCash) {
-                        actions.add(
-                          _QuickActionButton(
-                            icon: Icons.payments_outlined,
-                            label: 'Disbursements',
-                            onTap: () {
-                              Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (_) => DisbursementQueuePage(
-                                    organizationId: widget.organizationId,
-                                    userId: widget.userId,
-                                  ),
-                                ),
-                              );
-                            },
-                          ),
-                        );
-                      }
-                      if (widget.organization.canViewCashReconciliation) {
-                        actions.add(
-                          _QuickActionButton(
-                            icon: Icons.sync_alt_rounded,
-                            label: 'Reconciliation',
-                            onTap: () {
-                              Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (_) => ReconciliationPage(
-                                    organizationId: widget.organizationId,
-                                    userId: widget.userId,
-                                    includeAll: true,
-                                  ),
-                                ),
-                              );
-                            },
-                          ),
-                        );
-                      }
-                      if (actions.isEmpty) {
-                        return <Widget>[
-                          const _MessageState(
-                            icon: Icons.lock_outline_rounded,
-                            title: 'Cash access unavailable',
-                            message:
-                                'Your current role does not have access to this section.',
-                          ),
-                        ];
-                      }
-                      return <Widget>[
-                        GridView.count(
-                          crossAxisCount: 2,
-                          crossAxisSpacing: 12,
-                          mainAxisSpacing: 12,
-                          shrinkWrap: true,
-                          physics: const NeverScrollableScrollPhysics(),
-                          childAspectRatio: 1.72,
-                          children: actions,
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(20, 18, 20, 30),
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Cash overview',
+                        style: const TextStyle(
+                          fontSize: 26,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.8,
+                          color: ink,
                         ),
-                      ];
-                    }(),
-                    if (widget.organization.canViewCashAccounts) ...[
+                      ),
+                      const SizedBox(height: 5),
+                      Text(
+                        widget.organization.canViewCashAccounts
+                            ? 'Track organization cash and active cash accounts'
+                            : 'Track your wallet and active cash accounts',
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: Color(0xFF888888),
+                        ),
+                      ),
+                      const SizedBox(height: 18),
+                      _SummaryGrid(
+                        currencyCode: data.currencyCode,
+                        currentlyHeld: data.currentlyHeld,
+                        disbursed: data.disbursed,
+                        reportedExpenses: data.reportedExpenses,
+                        notYetIssued: data.notYetIssued,
+                      ),
+                      const SizedBox(height: 18),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(18),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: const Color(0xFFEAEAEA)),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Wallet snapshot',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w800,
+                                color: ink,
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                            _MetricRow(
+                              label: 'Currently held',
+                              amount: CashRepository.formatMoney(
+                                data.currentlyHeld,
+                                currency: data.currencyCode,
+                              ),
+                            ),
+                            _MetricRow(
+                              label: 'Disbursed',
+                              amount: CashRepository.formatMoney(
+                                data.disbursed,
+                                currency: data.currencyCode,
+                              ),
+                            ),
+                            _MetricRow(
+                              label: 'Reported expenses',
+                              amount: CashRepository.formatMoney(
+                                data.reportedExpenses,
+                                currency: data.currencyCode,
+                              ),
+                            ),
+                            _MetricRow(
+                              label: 'Available for issuance',
+                              amount: CashRepository.formatMoney(
+                                data.notYetIssued,
+                                currency: data.currencyCode,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                       const SizedBox(height: 18),
                       const Text(
-                        'Active cash accounts',
+                        'Operations',
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w800,
@@ -346,92 +244,205 @@ class _CashOverviewPageState extends State<CashOverviewPage> {
                         ),
                       ),
                       const SizedBox(height: 10),
-                      if (data.accounts.isEmpty)
-                        const _MessageState(
-                          icon: Icons.account_balance_wallet_outlined,
-                          title: 'No active accounts',
-                          message:
-                              'Active cash accounts will appear here when available.',
-                        )
-                      else
-                        ListView.separated(
-                          shrinkWrap: true,
-                          physics: const NeverScrollableScrollPhysics(),
-                          itemCount: data.accounts.length,
-                          separatorBuilder: (_, _) =>
-                              const SizedBox(height: 10),
-                          itemBuilder: (context, index) {
-                            final account = data.accounts[index];
-                            return Container(
-                              padding: const EdgeInsets.all(16),
-                              decoration: BoxDecoration(
-                                color: Colors.white,
-                                borderRadius: BorderRadius.circular(18),
-                                border: Border.all(
-                                  color: const Color(0xFFEAEAEA),
-                                ),
-                              ),
-                              child: Row(
-                                children: [
-                                  Container(
-                                    width: 42,
-                                    height: 42,
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFFF2F2F2),
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                    child: const Icon(
-                                      Icons.account_balance_wallet_outlined,
-                                      color: ink,
+                      ...() {
+                        final actions = <Widget>[];
+                        if (widget.organization.canViewCashAccounts) {
+                          actions.add(
+                            _QuickActionButton(
+                              icon: Icons.account_balance_wallet_outlined,
+                              label: 'Accounts',
+                              onTap: () {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (_) => CashAccountsPage(
+                                      organizationId: widget.organizationId,
+                                      userId: widget.userId,
+                                      organization: widget.organization,
                                     ),
                                   ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          account.name,
-                                          style: const TextStyle(
-                                            fontSize: 15,
-                                            fontWeight: FontWeight.w800,
-                                            color: ink,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 4),
-                                        Text(
-                                          'Available balance',
-                                          style: TextStyle(
-                                            color: muted,
-                                            fontSize: 12,
-                                          ),
-                                        ),
-                                      ],
+                                );
+                              },
+                            ),
+                          );
+                        }
+                        if (widget.organization.canViewOwnCashWallet) {
+                          actions.add(
+                            _QuickActionButton(
+                              icon: Icons.account_balance_wallet_rounded,
+                              label: 'My wallet',
+                              onTap: () {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (_) => MyWalletPage(
+                                      organizationId: widget.organizationId,
+                                      userId: widget.userId,
                                     ),
                                   ),
-                                  Text(
-                                    CashRepository.formatMoney(
-                                      account.balanceMinor,
-                                      currency: account.currencyCode,
-                                    ),
-                                    style: const TextStyle(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w800,
-                                      color: ink,
+                                );
+                              },
+                            ),
+                          );
+                        }
+                        if (widget.organization.canDisburseCash) {
+                          actions.add(
+                            _QuickActionButton(
+                              icon: Icons.payments_outlined,
+                              label: 'Disbursements',
+                              onTap: () {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (_) => DisbursementQueuePage(
+                                      organizationId: widget.organizationId,
+                                      userId: widget.userId,
                                     ),
                                   ),
-                                ],
-                              ),
-                            );
-                          },
+                                );
+                              },
+                            ),
+                          );
+                        }
+                        if (widget.organization.canViewCashReconciliation) {
+                          actions.add(
+                            _QuickActionButton(
+                              icon: Icons.sync_alt_rounded,
+                              label: 'Reconciliation',
+                              onTap: () {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (_) => ReconciliationPage(
+                                      organizationId: widget.organizationId,
+                                      userId: widget.userId,
+                                      includeAll: true,
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                          );
+                        }
+                        if (actions.isEmpty) {
+                          return <Widget>[
+                            const _MessageState(
+                              icon: Icons.lock_outline_rounded,
+                              title: 'Cash access unavailable',
+                              message:
+                                  'Your current role does not have access to this section.',
+                            ),
+                          ];
+                        }
+                        return <Widget>[
+                          GridView.count(
+                            crossAxisCount:
+                                MediaQuery.sizeOf(context).width >= 1280
+                                ? 4
+                                : 2,
+                            crossAxisSpacing: 12,
+                            mainAxisSpacing: 12,
+                            shrinkWrap: true,
+                            physics: const NeverScrollableScrollPhysics(),
+                            childAspectRatio: 1.72,
+                            children: actions,
+                          ),
+                        ];
+                      }(),
+                      if (widget.organization.canViewCashAccounts) ...[
+                        const SizedBox(height: 18),
+                        const Text(
+                          'Active cash accounts',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                            color: ink,
+                          ),
                         ),
+                        const SizedBox(height: 10),
+                        if (data.accounts.isEmpty)
+                          const _MessageState(
+                            icon: Icons.account_balance_wallet_outlined,
+                            title: 'No active accounts',
+                            message:
+                                'Active cash accounts will appear here when available.',
+                          )
+                        else
+                          ListView.separated(
+                            shrinkWrap: true,
+                            physics: const NeverScrollableScrollPhysics(),
+                            itemCount: data.accounts.length,
+                            separatorBuilder: (_, _) =>
+                                const SizedBox(height: 10),
+                            itemBuilder: (context, index) {
+                              final account = data.accounts[index];
+                              return Container(
+                                padding: const EdgeInsets.all(16),
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(18),
+                                  border: Border.all(
+                                    color: const Color(0xFFEAEAEA),
+                                  ),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Container(
+                                      width: 42,
+                                      height: 42,
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFF2F2F2),
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                      child: const Icon(
+                                        Icons.account_balance_wallet_outlined,
+                                        color: ink,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            account.name,
+                                            style: const TextStyle(
+                                              fontSize: 15,
+                                              fontWeight: FontWeight.w800,
+                                              color: ink,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 4),
+                                          Text(
+                                            'Available balance',
+                                            style: TextStyle(
+                                              color: muted,
+                                              fontSize: 12,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    Text(
+                                      CashRepository.formatMoney(
+                                        account.balanceMinor,
+                                        currency: account.currencyCode,
+                                      ),
+                                      style: const TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w800,
+                                        color: ink,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            },
+                          ),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
-              ),
-            );
-          },
+              );
+            },
+          ),
         ),
       ),
     );
@@ -488,17 +499,21 @@ class _SummaryGrid extends StatelessWidget {
       ),
     ];
 
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      itemCount: cards.length,
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2,
-        crossAxisSpacing: 12,
-        mainAxisSpacing: 12,
-        childAspectRatio: 1.56,
-      ),
-      itemBuilder: (context, index) => cards[index],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: cards.length,
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: constraints.maxWidth >= 900 ? 4 : 2,
+            crossAxisSpacing: 12,
+            mainAxisSpacing: 12,
+            childAspectRatio: 1.56,
+          ),
+          itemBuilder: (context, index) => cards[index],
+        );
+      },
     );
   }
 }

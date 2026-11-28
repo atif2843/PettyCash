@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:share_plus/share_plus.dart';
 
+import '../../../core/widgets/responsive_content.dart';
 import '../data/organization_member_repository.dart';
 
 class OrganizationMembersPage extends StatefulWidget {
@@ -37,7 +39,9 @@ class _OrganizationMembersPageState extends State<OrganizationMembersPage> {
   }
 
   Future<void> _showMemberForm({OrganizationMember? member}) async {
-    final fullName = TextEditingController(text: member?.fullName ?? '');
+    final firstName = TextEditingController(text: member?.firstName ?? '');
+    final lastName = TextEditingController(text: member?.lastName ?? '');
+    final username = TextEditingController(text: member?.username ?? '');
     final email = TextEditingController(text: member?.email ?? '');
     final selectedRoles = <String>{...?member?.roles};
     if (selectedRoles.isEmpty && member == null) {
@@ -46,11 +50,13 @@ class _OrganizationMembersPageState extends State<OrganizationMembersPage> {
     final formKey = GlobalKey<FormState>();
     var isActive = member?.isActive ?? true;
 
-    final shouldSave = await showDialog<bool>(
+    final formAction = await showDialog<String>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setDialogState) => AlertDialog(
-          title: Text(member == null ? 'Add organization user' : 'Edit user'),
+          title: Text(
+            member == null ? 'Create organization account' : 'Edit user',
+          ),
           content: SizedBox(
             width: 420,
             child: SingleChildScrollView(
@@ -61,14 +67,46 @@ class _OrganizationMembersPageState extends State<OrganizationMembersPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     TextFormField(
-                      controller: fullName,
+                      controller: firstName,
                       textCapitalization: TextCapitalization.words,
-                      decoration: const InputDecoration(labelText: 'Full name'),
+                      decoration: const InputDecoration(
+                        labelText: 'First name',
+                      ),
                       validator: (value) =>
                           value == null ||
                               value.trim().isEmpty ||
-                              value.trim().length > 120
-                          ? 'Enter a name of 1–120 characters'
+                              value.trim().length > 60
+                          ? 'Enter a first name of 1–60 characters'
+                          : null,
+                    ),
+                    const SizedBox(height: 8),
+                    TextFormField(
+                      controller: lastName,
+                      textCapitalization: TextCapitalization.words,
+                      decoration: const InputDecoration(labelText: 'Last name'),
+                      validator: (value) =>
+                          value == null ||
+                              value.trim().isEmpty ||
+                              value.trim().length > 60
+                          ? 'Enter a last name of 1–60 characters'
+                          : null,
+                    ),
+                    const SizedBox(height: 8),
+                    TextFormField(
+                      controller: username,
+                      autocorrect: false,
+                      textCapitalization: TextCapitalization.none,
+                      decoration: const InputDecoration(
+                        labelText: 'Username',
+                        helperText:
+                            'Users can sign in with this or their email. Must be globally unique.',
+                      ),
+                      validator: (value) =>
+                          value == null ||
+                              !RegExp(
+                                r'^[a-zA-Z0-9._-]{3,30}$',
+                              ).hasMatch(value.trim())
+                          ? 'Use 3–30 letters, numbers, dots, underscores, or hyphens'
                           : null,
                     ),
                     const SizedBox(height: 8),
@@ -77,7 +115,8 @@ class _OrganizationMembersPageState extends State<OrganizationMembersPage> {
                       keyboardType: TextInputType.emailAddress,
                       decoration: const InputDecoration(
                         labelText: 'Email address',
-                        helperText: 'Email changes take effect immediately.',
+                        helperText:
+                            'Email changes take effect immediately. Email remains an alternate sign-in.',
                       ),
                       validator: (value) {
                         final candidate = value?.trim() ?? '';
@@ -129,6 +168,13 @@ class _OrganizationMembersPageState extends State<OrganizationMembersPage> {
                           height: 1.4,
                         ),
                       ),
+                      const SizedBox(height: 8),
+                      OutlinedButton.icon(
+                        onPressed: () =>
+                            Navigator.pop(dialogContext, 'resetPassword'),
+                        icon: const Icon(Icons.key_rounded),
+                        label: const Text('Generate one-time password'),
+                      ),
                     ],
                   ],
                 ),
@@ -137,7 +183,7 @@ class _OrganizationMembersPageState extends State<OrganizationMembersPage> {
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
+              onPressed: () => Navigator.pop(dialogContext, 'cancel'),
               child: const Text('Cancel'),
             ),
             FilledButton(
@@ -151,18 +197,31 @@ class _OrganizationMembersPageState extends State<OrganizationMembersPage> {
                   );
                   return;
                 }
-                Navigator.pop(dialogContext, true);
+                Navigator.pop(dialogContext, 'save');
               },
-              child: Text(member == null ? 'Send invite' : 'Save changes'),
+              child: Text(member == null ? 'Create account' : 'Save changes'),
             ),
           ],
         ),
       ),
     );
 
-    if (shouldSave != true || !mounted) {
-      fullName.dispose();
+    if (!mounted || (formAction != 'save' && formAction != 'resetPassword')) {
+      firstName.dispose();
+      lastName.dispose();
+      username.dispose();
       email.dispose();
+      return;
+    }
+
+    if (formAction == 'resetPassword') {
+      firstName.dispose();
+      lastName.dispose();
+      username.dispose();
+      email.dispose();
+      if (mounted && member != null) {
+        await _resetMemberPassword(member);
+      }
       return;
     }
 
@@ -187,7 +246,9 @@ class _OrganizationMembersPageState extends State<OrganizationMembersPage> {
         ),
       );
       if (confirmDeactivation != true || !mounted) {
-        fullName.dispose();
+        firstName.dispose();
+        lastName.dispose();
+        username.dispose();
         email.dispose();
         return;
       }
@@ -195,17 +256,21 @@ class _OrganizationMembersPageState extends State<OrganizationMembersPage> {
 
     setState(() => _saving = true);
     try {
-      var invitationSent = false;
+      OrganizationMemberCreationResult? creationResult;
       if (member == null) {
-        invitationSent = await _repository.inviteMember(
-          fullName: fullName.text,
+        creationResult = await _repository.createMember(
+          firstName: firstName.text,
+          lastName: lastName.text,
+          username: username.text,
           email: email.text,
           roles: selectedRoles.toList(),
         );
       } else {
         await _repository.updateMember(
           memberId: member.userId,
-          fullName: fullName.text,
+          firstName: firstName.text,
+          lastName: lastName.text,
+          username: username.text,
           email: email.text,
           roles: selectedRoles.toList(),
           isActive: isActive,
@@ -213,17 +278,25 @@ class _OrganizationMembersPageState extends State<OrganizationMembersPage> {
       }
       if (!mounted) return;
       _reload();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            member == null
-                ? invitationSent
-                      ? 'Invitation sent to ${widget.organizationName}.'
-                      : 'Existing account added to ${widget.organizationName}.'
-                : 'User details updated.',
+      if (creationResult?.accountCreated == true &&
+          creationResult?.temporaryPassword != null) {
+        await _showCreatedCredentials(
+          fullName: _composeName(firstName.text, lastName.text),
+          username: username.text.trim(),
+          email: email.text.trim(),
+          password: creationResult!.temporaryPassword!,
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              member == null
+                  ? 'Existing account added. Its current password was not changed.'
+                  : 'User details updated.',
+            ),
           ),
-        ),
-      );
+        );
+      }
     } catch (error) {
       if (!mounted) return;
       await showDialog<void>(
@@ -241,10 +314,129 @@ class _OrganizationMembersPageState extends State<OrganizationMembersPage> {
         ),
       );
     } finally {
-      fullName.dispose();
+      firstName.dispose();
+      lastName.dispose();
+      username.dispose();
       email.dispose();
       if (mounted) setState(() => _saving = false);
     }
+  }
+
+  Future<void> _resetMemberPassword(OrganizationMember member) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Generate a new one-time password?'),
+        content: Text(
+          'This changes ${member.fullName}’s password. They must use the new one-time password and set a new password at their next sign-in.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Generate password'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _saving = true);
+    try {
+      final password = await _repository.resetPassword(memberId: member.userId);
+      if (!mounted) return;
+      await _showCreatedCredentials(
+        fullName: member.fullName,
+        username: member.username,
+        email: member.email,
+        password: password,
+      );
+    } catch (error) {
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          icon: const Icon(Icons.error_outline, color: Color(0xFFB42318)),
+          title: const Text('Unable to generate password'),
+          content: Text(error.toString().replaceFirst('Exception: ', '')),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('OK'),
+            ),
+          ],
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  String _composeName(String first, String last) =>
+      [first.trim(), last.trim()].where((part) => part.isNotEmpty).join(' ');
+
+  Future<void> _showCreatedCredentials({
+    required String fullName,
+    required String username,
+    required String email,
+    required String password,
+  }) async {
+    final credentials = [
+      'Mizan account for ${widget.organizationName}',
+      'Name: $fullName',
+      'Username: $username',
+      'Email: $email',
+      'Temporary password: $password',
+      '',
+      'Sign in to Mizan with this username or email and the temporary password. You will be required to set a new password at first sign-in.',
+    ].join('\n');
+
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        icon: const Icon(Icons.key_rounded, color: Color(0xFF123B35)),
+        title: const Text('One-time credentials ready'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Share these credentials directly with the user. The temporary password is shown only once, and they must change it at their next sign-in.',
+              ),
+              const SizedBox(height: 14),
+              SelectableText(credentials),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Done'),
+          ),
+          FilledButton.icon(
+            onPressed: () async {
+              try {
+                await SharePlus.instance.share(ShareParams(text: credentials));
+              } catch (error) {
+                if (!dialogContext.mounted) return;
+                ScaffoldMessenger.of(dialogContext).showSnackBar(
+                  SnackBar(
+                    content: Text('Could not share credentials: $error'),
+                  ),
+                );
+              }
+            },
+            icon: const Icon(Icons.share_outlined),
+            label: const Text('Share credentials'),
+          ),
+        ],
+      ),
+    );
   }
 
   String _capitalize(String value) =>
@@ -276,73 +468,76 @@ class _OrganizationMembersPageState extends State<OrganizationMembersPage> {
         icon: const Icon(Icons.person_add_alt_1),
         label: const Text('Add user'),
       ),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-            child: TextField(
-              onChanged: (value) => setState(() => _search = value.trim()),
-              decoration: InputDecoration(
-                hintText: 'Search name or email',
-                prefixIcon: const Icon(Icons.search),
-                filled: true,
-                fillColor: Colors.white,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: const BorderSide(color: Color(0xFFEAEAEA)),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: const BorderSide(color: Color(0xFFEAEAEA)),
+      body: ResponsiveContent(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+              child: TextField(
+                onChanged: (value) => setState(() => _search = value.trim()),
+                decoration: InputDecoration(
+                  hintText: 'Search name or email',
+                  prefixIcon: const Icon(Icons.search),
+                  filled: true,
+                  fillColor: Colors.white,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: const BorderSide(color: Color(0xFFEAEAEA)),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: const BorderSide(color: Color(0xFFEAEAEA)),
+                  ),
                 ),
               ),
             ),
-          ),
-          Expanded(
-            child: FutureBuilder<List<OrganizationMember>>(
-              future: _membersFuture,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(
-                    child: CircularProgressIndicator(color: _ink),
-                  );
-                }
-                if (snapshot.hasError) {
-                  return _MessageState(
-                    message: snapshot.error.toString(),
-                    action: OutlinedButton(
-                      onPressed: _reload,
-                      child: const Text('Try again'),
-                    ),
-                  );
-                }
-                final members = (snapshot.data ?? const []).where((member) {
-                  final query = _search.toLowerCase();
-                  return query.isEmpty ||
-                      member.fullName.toLowerCase().contains(query) ||
-                      member.email.toLowerCase().contains(query);
-                }).toList();
-                if (members.isEmpty) {
-                  return const _MessageState(
-                    message: 'No organization users match your search.',
-                  );
-                }
-                return ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 100),
-                  itemCount: members.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 10),
-                  itemBuilder: (context, index) {
-                    final member = members[index];
-                    return _MemberCard(
-                      member: member,
-                      onEdit: () => _showMemberForm(member: member),
+            Expanded(
+              child: FutureBuilder<List<OrganizationMember>>(
+                future: _membersFuture,
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState == ConnectionState.waiting) {
+                    return const Center(
+                      child: CircularProgressIndicator(color: _ink),
                     );
-                  },
-                );
-              },
+                  }
+                  if (snapshot.hasError) {
+                    return _MessageState(
+                      message: snapshot.error.toString(),
+                      action: OutlinedButton(
+                        onPressed: _reload,
+                        child: const Text('Try again'),
+                      ),
+                    );
+                  }
+                  final members = (snapshot.data ?? const []).where((member) {
+                    final query = _search.toLowerCase();
+                    return query.isEmpty ||
+                        member.fullName.toLowerCase().contains(query) ||
+                        member.username.toLowerCase().contains(query) ||
+                        member.email.toLowerCase().contains(query);
+                  }).toList();
+                  if (members.isEmpty) {
+                    return const _MessageState(
+                      message: 'No organization users match your search.',
+                    );
+                  }
+                  return ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 100),
+                    itemCount: members.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 10),
+                    itemBuilder: (context, index) {
+                      final member = members[index];
+                      return _MemberCard(
+                        member: member,
+                        onEdit: () => _showMemberForm(member: member),
+                      );
+                    },
+                  );
+                },
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -389,6 +584,13 @@ class _MemberCard extends StatelessWidget {
                 const SizedBox(height: 3),
                 Text(
                   member.email,
+                  style: const TextStyle(
+                    color: Color(0xFF777777),
+                    fontSize: 12,
+                  ),
+                ),
+                Text(
+                  '@${member.username}',
                   style: const TextStyle(
                     color: Color(0xFF777777),
                     fontSize: 12,

@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/sync/cashly_sync_service.dart';
+import '../../../core/widgets/responsive_content.dart';
 import '../../../core/widgets/refreshable_message.dart';
 
 import '../../requests/widgets/request_status_badge.dart';
@@ -258,409 +259,418 @@ class _ExpenseReportDetailsPageState extends State<ExpenseReportDetailsPage> {
           style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
         ),
       ),
-      body: FutureBuilder<_ExpenseDetails>(
-        future: _detailsFuture,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting &&
-              !snapshot.hasData) {
-            return const Center(child: CircularProgressIndicator(color: _ink));
-          }
-          if (snapshot.hasError) {
-            return RefreshableMessage(
-              onRefresh: _refresh,
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.error_outline, size: 42),
-                    const SizedBox(height: 12),
-                    const Text(
-                      'Unable to load expense details',
-                      style: TextStyle(fontWeight: FontWeight.w800),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      snapshot.error.toString(),
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(color: _muted, fontSize: 12),
-                    ),
-                    const SizedBox(height: 14),
-                    OutlinedButton(
-                      onPressed: _refresh,
-                      child: const Text('Try again'),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          }
-
-          final data = snapshot.data!;
-          final report = data.report;
-          final status = (report['status'] ?? 'draft').toString();
-          final hasReceiptAttachments = data.lines.any(
-            (line) => (line['attachments'] as List? ?? const []).isNotEmpty,
-          );
-          return RefreshIndicator(
-            onRefresh: _refresh,
-            color: _ink,
-            child: ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(21),
-                  decoration: BoxDecoration(
-                    color: _ink,
-                    borderRadius: BorderRadius.circular(21),
-                  ),
+      body: ResponsiveContent(
+        maxWidth: 1100,
+        child: FutureBuilder<_ExpenseDetails>(
+          future: _detailsFuture,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting &&
+                !snapshot.hasData) {
+              return const Center(
+                child: CircularProgressIndicator(color: _ink),
+              );
+            }
+            if (snapshot.hasError) {
+              return RefreshableMessage(
+                onRefresh: _refresh,
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
                   child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Row(
-                        children: [
-                          const Expanded(
-                            child: Text(
-                              'EXPENSE TOTAL',
-                              style: TextStyle(
-                                color: Colors.white70,
-                                fontSize: 10,
-                                letterSpacing: 1.2,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                          RequestStatusBadge(status: status),
-                        ],
-                      ),
-                      const SizedBox(height: 14),
-                      Text(
-                        _money(report['total_minor']),
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 30,
-                          letterSpacing: -0.8,
-                          fontWeight: FontWeight.w800,
-                        ),
+                      const Icon(Icons.error_outline, size: 42),
+                      const SizedBox(height: 12),
+                      const Text(
+                        'Unable to load expense details',
+                        style: TextStyle(fontWeight: FontWeight.w800),
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        'Expense report',
-                        style: const TextStyle(
-                          color: Colors.white70,
-                          fontSize: 12,
-                        ),
+                        snapshot.error.toString(),
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(color: _muted, fontSize: 12),
+                      ),
+                      const SizedBox(height: 14),
+                      OutlinedButton(
+                        onPressed: _refresh,
+                        child: const Text('Try again'),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 16),
-                _DetailsCard(
-                  title: 'Report information',
-                  children: [
-                    if (widget.canReviewReports)
-                      _DetailRow(
-                        label: 'Submitted by',
-                        value: data.submitterName,
-                      ),
-                    _DetailRow(
-                      label: 'Created',
-                      value: _date(report['created_at']),
+              );
+            }
+
+            final data = snapshot.data!;
+            final report = data.report;
+            final status = (report['status'] ?? 'draft').toString();
+            final hasReceiptAttachments = data.lines.any(
+              (line) => (line['attachments'] as List? ?? const []).isNotEmpty,
+            );
+            return RefreshIndicator(
+              onRefresh: _refresh,
+              color: _ink,
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(21),
+                    decoration: BoxDecoration(
+                      color: _ink,
+                      borderRadius: BorderRadius.circular(21),
                     ),
-                    _DetailRow(
-                      label: 'Submitted',
-                      value: _date(report['submitted_at']),
-                    ),
-                    if (report['reviewed_at'] != null)
-                      _DetailRow(
-                        label: 'Reviewed',
-                        value: _date(report['reviewed_at']),
-                      ),
-                    if (report['returned_cash_minor'] != null &&
-                        _asInt(report['returned_cash_minor']) > 0)
-                      _DetailRow(
-                        label: 'Cash returned',
-                        value: _money(report['returned_cash_minor']),
-                      ),
-                  ],
-                ),
-                if (report['status'] == 'returned_for_correction' ||
-                    (report['review_comments'] ?? '')
-                        .toString()
-                        .trim()
-                        .isNotEmpty) ...[
-                  const SizedBox(height: 14),
-                  _DetailsCard(
-                    title: 'Review comments',
-                    children: [
-                      Text(
-                        (report['review_comments'] ?? '')
-                                .toString()
-                                .trim()
-                                .isEmpty
-                            ? 'No comments added by admin'
-                            : report['review_comments'].toString(),
-                        style: const TextStyle(
-                          fontSize: 13,
-                          height: 1.45,
-                          color: _ink,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-                const SizedBox(height: 14),
-                _DetailsCard(
-                  title: 'Expense items (${data.lines.length})',
-                  children: [
-                    if (data.lines.isEmpty)
-                      const Text(
-                        'No expense items found in this report.',
-                        style: TextStyle(color: _muted, fontSize: 13),
-                      )
-                    else
-                      ...data.lines.map((line) {
-                        final description = (line['description'] ?? 'Expense')
-                            .toString();
-                        final merchant = (line['merchant'] ?? '').toString();
-                        final parentCompany = (line['parent_company'] ?? '')
-                            .toString()
-                            .trim();
-                        final vatAmount =
-                            (line['vat_amount_minor'] as num?)?.toInt() ?? 0;
-                        final metadata = [
-                          (line['category'] ?? 'Uncategorised').toString(),
-                          _date(line['expense_date']),
-                          if (parentCompany.isNotEmpty) parentCompany,
-                        ].join(' · ');
-                        return Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 9),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Container(
-                                width: 36,
-                                height: 36,
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFF3F3F3),
-                                  borderRadius: BorderRadius.circular(11),
-                                ),
-                                child: const Icon(
-                                  Icons.receipt_long_outlined,
-                                  size: 18,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            const Expanded(
+                              child: Text(
+                                'EXPENSE TOTAL',
+                                style: TextStyle(
+                                  color: Colors.white70,
+                                  fontSize: 10,
+                                  letterSpacing: 1.2,
+                                  fontWeight: FontWeight.w700,
                                 ),
                               ),
-                              const SizedBox(width: 11),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      description,
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.w700,
-                                        fontSize: 13,
-                                      ),
-                                    ),
-                                    if (merchant.isNotEmpty) ...[
-                                      const SizedBox(height: 2),
+                            ),
+                            RequestStatusBadge(status: status),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                        Text(
+                          _money(report['total_minor']),
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 30,
+                            letterSpacing: -0.8,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          'Expense report',
+                          style: const TextStyle(
+                            color: Colors.white70,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  _DetailsCard(
+                    title: 'Report information',
+                    children: [
+                      if (widget.canReviewReports)
+                        _DetailRow(
+                          label: 'Submitted by',
+                          value: data.submitterName,
+                        ),
+                      _DetailRow(
+                        label: 'Created',
+                        value: _date(report['created_at']),
+                      ),
+                      _DetailRow(
+                        label: 'Submitted',
+                        value: _date(report['submitted_at']),
+                      ),
+                      if (report['reviewed_at'] != null)
+                        _DetailRow(
+                          label: 'Reviewed',
+                          value: _date(report['reviewed_at']),
+                        ),
+                      if (report['returned_cash_minor'] != null &&
+                          _asInt(report['returned_cash_minor']) > 0)
+                        _DetailRow(
+                          label: 'Cash returned',
+                          value: _money(report['returned_cash_minor']),
+                        ),
+                    ],
+                  ),
+                  if (report['status'] == 'returned_for_correction' ||
+                      (report['review_comments'] ?? '')
+                          .toString()
+                          .trim()
+                          .isNotEmpty) ...[
+                    const SizedBox(height: 14),
+                    _DetailsCard(
+                      title: 'Review comments',
+                      children: [
+                        Text(
+                          (report['review_comments'] ?? '')
+                                  .toString()
+                                  .trim()
+                                  .isEmpty
+                              ? 'No comments added by admin'
+                              : report['review_comments'].toString(),
+                          style: const TextStyle(
+                            fontSize: 13,
+                            height: 1.45,
+                            color: _ink,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                  const SizedBox(height: 14),
+                  _DetailsCard(
+                    title: 'Expense items (${data.lines.length})',
+                    children: [
+                      if (data.lines.isEmpty)
+                        const Text(
+                          'No expense items found in this report.',
+                          style: TextStyle(color: _muted, fontSize: 13),
+                        )
+                      else
+                        ...data.lines.map((line) {
+                          final description = (line['description'] ?? 'Expense')
+                              .toString();
+                          final merchant = (line['merchant'] ?? '').toString();
+                          final parentCompany = (line['parent_company'] ?? '')
+                              .toString()
+                              .trim();
+                          final vatAmount =
+                              (line['vat_amount_minor'] as num?)?.toInt() ?? 0;
+                          final metadata = [
+                            (line['category'] ?? 'Uncategorised').toString(),
+                            _date(line['expense_date']),
+                            if (parentCompany.isNotEmpty) parentCompany,
+                          ].join(' · ');
+                          return Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 9),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Container(
+                                  width: 36,
+                                  height: 36,
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFF3F3F3),
+                                    borderRadius: BorderRadius.circular(11),
+                                  ),
+                                  child: const Icon(
+                                    Icons.receipt_long_outlined,
+                                    size: 18,
+                                  ),
+                                ),
+                                const SizedBox(width: 11),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
                                       Text(
-                                        merchant,
+                                        description,
                                         style: const TextStyle(
-                                          color: _muted,
-                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 13,
                                         ),
                                       ),
-                                    ],
-                                    const SizedBox(height: 3),
-                                    Text(
-                                      metadata,
-                                      style: const TextStyle(
-                                        color: _muted,
-                                        fontSize: 10,
-                                      ),
-                                    ),
-                                    if (vatAmount > 0) ...[
+                                      if (merchant.isNotEmpty) ...[
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          merchant,
+                                          style: const TextStyle(
+                                            color: _muted,
+                                            fontSize: 11,
+                                          ),
+                                        ),
+                                      ],
                                       const SizedBox(height: 3),
                                       Text(
-                                        'VAT included: ${_money(vatAmount)}',
+                                        metadata,
                                         style: const TextStyle(
                                           color: _muted,
                                           fontSize: 10,
                                         ),
                                       ),
-                                    ],
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Text(
-                                _money(line['amount_minor']),
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                            ],
-                          ),
-                        );
-                      }),
-                  ],
-                ),
-                if (data.lines.any(
-                  (line) =>
-                      (line['attachments'] as List? ?? const []).isNotEmpty,
-                )) ...[
-                  const SizedBox(height: 14),
-                  _DetailsCard(
-                    title: 'Receipts',
-                    children: [
-                      ...data.lines.expand(
-                        (
-                          line,
-                        ) => (line['attachments'] as List? ?? const []).map((
-                          raw,
-                        ) {
-                          final attachment = Map<String, dynamic>.from(
-                            raw as Map,
-                          );
-                          return ListTile(
-                            contentPadding: EdgeInsets.zero,
-                            leading: const Icon(
-                              Icons.attach_file,
-                              color: _muted,
-                            ),
-                            title: Text(
-                              (attachment['original_filename'] ?? 'Receipt')
-                                  .toString(),
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            subtitle: Text(
-                              (attachment['mime_type'] ?? 'File').toString(),
-                              style: const TextStyle(
-                                fontSize: 10,
-                                color: _muted,
-                              ),
-                            ),
-                            trailing: IconButton(
-                              icon: const Icon(Icons.open_in_new, size: 18),
-                              onPressed: () async {
-                                try {
-                                  final url = await Supabase
-                                      .instance
-                                      .client
-                                      .storage
-                                      .from('receipts')
-                                      .createSignedUrl(
-                                        attachment['storage_path'].toString(),
-                                        300,
-                                      );
-                                  if (!context.mounted) return;
-                                  // Open the short-lived private receipt URL in the browser.
-                                  await _openReceiptUrl(context, url);
-                                } catch (error) {
-                                  if (context.mounted) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(
-                                        content: Text(
-                                          'Unable to open receipt: $error',
+                                      if (vatAmount > 0) ...[
+                                        const SizedBox(height: 3),
+                                        Text(
+                                          'VAT included: ${_money(vatAmount)}',
+                                          style: const TextStyle(
+                                            color: _muted,
+                                            fontSize: 10,
+                                          ),
                                         ),
-                                      ),
-                                    );
-                                  }
-                                }
-                              },
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Text(
+                                  _money(line['amount_minor']),
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ],
                             ),
                           );
                         }),
-                      ),
                     ],
                   ),
-                ],
-                if (widget.canReviewReports &&
-                    status == 'submitted' &&
-                    report['submitted_by']?.toString() !=
-                        widget.currentUserId) ...[
-                  const SizedBox(height: 18),
-                  _DetailsCard(
-                    title: 'Review decision',
-                    children: [
-                      const Text(
-                        'Review the expense items and attached receipts before making a decision.',
-                        style: TextStyle(
-                          color: _muted,
-                          fontSize: 12,
-                          height: 1.4,
+                  if (data.lines.any(
+                    (line) =>
+                        (line['attachments'] as List? ?? const []).isNotEmpty,
+                  )) ...[
+                    const SizedBox(height: 14),
+                    _DetailsCard(
+                      title: 'Receipts',
+                      children: [
+                        ...data.lines.expand(
+                          (
+                            line,
+                          ) => (line['attachments'] as List? ?? const []).map((
+                            raw,
+                          ) {
+                            final attachment = Map<String, dynamic>.from(
+                              raw as Map,
+                            );
+                            return ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              leading: const Icon(
+                                Icons.attach_file,
+                                color: _muted,
+                              ),
+                              title: Text(
+                                (attachment['original_filename'] ?? 'Receipt')
+                                    .toString(),
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              subtitle: Text(
+                                (attachment['mime_type'] ?? 'File').toString(),
+                                style: const TextStyle(
+                                  fontSize: 10,
+                                  color: _muted,
+                                ),
+                              ),
+                              trailing: IconButton(
+                                icon: const Icon(Icons.open_in_new, size: 18),
+                                onPressed: () async {
+                                  try {
+                                    final url = await Supabase
+                                        .instance
+                                        .client
+                                        .storage
+                                        .from('receipts')
+                                        .createSignedUrl(
+                                          attachment['storage_path'].toString(),
+                                          300,
+                                        );
+                                    if (!context.mounted) return;
+                                    // Open the short-lived private receipt URL in the browser.
+                                    await _openReceiptUrl(context, url);
+                                  } catch (error) {
+                                    if (context.mounted) {
+                                      ScaffoldMessenger.of(
+                                        context,
+                                      ).showSnackBar(
+                                        SnackBar(
+                                          content: Text(
+                                            'Unable to open receipt: $error',
+                                          ),
+                                        ),
+                                      );
+                                    }
+                                  }
+                                },
+                              ),
+                            );
+                          }),
                         ),
-                      ),
-                      const SizedBox(height: 14),
-                      SizedBox(
-                        width: double.infinity,
-                        child: FilledButton.icon(
-                          onPressed: _reviewing
-                              ? null
-                              : () => _reviewReport('approved'),
-                          icon: const Icon(Icons.check_circle_outline),
-                          label: const Text('Approve expenses'),
-                          style: FilledButton.styleFrom(
-                            backgroundColor: const Color(0xFF176B43),
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(vertical: 13),
-                          ),
-                        ),
-                      ),
-                      if (!hasReceiptAttachments) ...[
-                        const SizedBox(height: 8),
-                        SizedBox(
-                          width: double.infinity,
-                          child: OutlinedButton.icon(
-                            onPressed: _reviewing
-                                ? null
-                                : () =>
-                                      _reviewReport('returned_for_correction'),
-                            icon: const Icon(Icons.edit_note_outlined),
-                            label: const Text('Return for correction'),
-                          ),
-                        ),
-                      ] else ...[
-                        const SizedBox(height: 8),
+                      ],
+                    ),
+                  ],
+                  if (widget.canReviewReports &&
+                      status == 'submitted' &&
+                      report['submitted_by']?.toString() !=
+                          widget.currentUserId) ...[
+                    const SizedBox(height: 18),
+                    _DetailsCard(
+                      title: 'Review decision',
+                      children: [
                         const Text(
-                          'Return for correction is unavailable because this report has receipt attachments and the current employee editing workflow cannot replace attached expense lines.',
+                          'Review the expense items and attached receipts before making a decision.',
                           style: TextStyle(
                             color: _muted,
-                            fontSize: 11,
+                            fontSize: 12,
                             height: 1.4,
                           ),
                         ),
-                      ],
-                      const SizedBox(height: 4),
-                      SizedBox(
-                        width: double.infinity,
-                        child: TextButton.icon(
-                          onPressed: _reviewing
-                              ? null
-                              : () => _reviewReport('rejected'),
-                          icon: const Icon(
-                            Icons.cancel_outlined,
-                            color: Color(0xFF9B2E2E),
-                          ),
-                          label: const Text(
-                            'Reject report',
-                            style: TextStyle(color: Color(0xFF9B2E2E)),
+                        const SizedBox(height: 14),
+                        SizedBox(
+                          width: double.infinity,
+                          child: FilledButton.icon(
+                            onPressed: _reviewing
+                                ? null
+                                : () => _reviewReport('approved'),
+                            icon: const Icon(Icons.check_circle_outline),
+                            label: const Text('Approve expenses'),
+                            style: FilledButton.styleFrom(
+                              backgroundColor: const Color(0xFF176B43),
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(vertical: 13),
+                            ),
                           ),
                         ),
-                      ),
-                    ],
-                  ),
+                        if (!hasReceiptAttachments) ...[
+                          const SizedBox(height: 8),
+                          SizedBox(
+                            width: double.infinity,
+                            child: OutlinedButton.icon(
+                              onPressed: _reviewing
+                                  ? null
+                                  : () => _reviewReport(
+                                      'returned_for_correction',
+                                    ),
+                              icon: const Icon(Icons.edit_note_outlined),
+                              label: const Text('Return for correction'),
+                            ),
+                          ),
+                        ] else ...[
+                          const SizedBox(height: 8),
+                          const Text(
+                            'Return for correction is unavailable because this report has receipt attachments and the current employee editing workflow cannot replace attached expense lines.',
+                            style: TextStyle(
+                              color: _muted,
+                              fontSize: 11,
+                              height: 1.4,
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 4),
+                        SizedBox(
+                          width: double.infinity,
+                          child: TextButton.icon(
+                            onPressed: _reviewing
+                                ? null
+                                : () => _reviewReport('rejected'),
+                            icon: const Icon(
+                              Icons.cancel_outlined,
+                              color: Color(0xFF9B2E2E),
+                            ),
+                            label: const Text(
+                              'Reject report',
+                              style: TextStyle(color: Color(0xFF9B2E2E)),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ],
-              ],
-            ),
-          );
-        },
+              ),
+            );
+          },
+        ),
       ),
     );
   }

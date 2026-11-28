@@ -9,7 +9,11 @@ import '../../core/widgets/refreshable_message.dart';
 
 import '../auth/auth_service.dart';
 import '../auth/organization_selection_page.dart';
+import '../cash/pages/cash_account_page.dart';
 import '../cash/pages/cash_overview_page.dart';
+import '../cash/pages/disbursement_queue_page.dart';
+import '../cash/pages/my_wallet_page.dart';
+import '../cash/pages/reconciliation_page.dart';
 import '../expenses/pages/expense_report_details_page.dart';
 import '../expenses/pages/expenses_page.dart';
 import '../members/pages/organization_members_page.dart';
@@ -55,7 +59,7 @@ class _DashboardPageState extends State<DashboardPage>
     unawaited(_refreshUnreadNotificationCount());
     _notificationChannel = Supabase.instance.client
         .channel(
-          'cashly-notifications-${widget.organization.organizationId}-${widget.authContext.user.id}',
+          'mizan-notifications-${widget.organization.organizationId}-${widget.authContext.user.id}',
         )
         .onPostgresChanges(
           event: PostgresChangeEvent.all,
@@ -187,7 +191,7 @@ class _DashboardPageState extends State<DashboardPage>
       return;
     }
 
-    final title = (payload.newRecord['title'] ?? 'Cashly update').toString();
+    final title = (payload.newRecord['title'] ?? 'Mizan update').toString();
     final body = (payload.newRecord['body'] ?? '').toString();
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(
       SnackBar(
@@ -213,7 +217,7 @@ class _DashboardPageState extends State<DashboardPage>
       builder: (context) => AlertDialog(
         backgroundColor: Colors.white,
         title: const Text('Logout'),
-        content: const Text('Are you sure you want to logout from Cashly?'),
+        content: const Text('Are you sure you want to logout from Mizan?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -263,6 +267,224 @@ class _DashboardPageState extends State<DashboardPage>
         builder: (_) => OrganizationMembersPage(
           organizationId: widget.organization.organizationId,
           organizationName: widget.organization.organizationName,
+        ),
+      ),
+    );
+  }
+
+  void _openCashOperation(String operation) {
+    final Widget page = switch (operation) {
+      'accounts' => CashAccountsPage(
+        organizationId: widget.organization.organizationId,
+        userId: widget.authContext.user.id,
+        organization: widget.organization,
+      ),
+      'wallet' => MyWalletPage(
+        organizationId: widget.organization.organizationId,
+        userId: widget.authContext.user.id,
+      ),
+      'disbursements' => DisbursementQueuePage(
+        organizationId: widget.organization.organizationId,
+        userId: widget.authContext.user.id,
+      ),
+      'reconciliation' => ReconciliationPage(
+        organizationId: widget.organization.organizationId,
+        userId: widget.authContext.user.id,
+        includeAll: true,
+      ),
+      _ => throw ArgumentError.value(operation, 'operation'),
+    };
+    Navigator.pop(context);
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
+  }
+
+  Widget _buildNavigationDrawer() {
+    Widget tabTile({
+      required int index,
+      required IconData icon,
+      required String title,
+    }) {
+      return ListTile(
+        leading: Icon(icon),
+        title: Text(title),
+        selected: _selectedIndex == index,
+        onTap: () {
+          Navigator.pop(context);
+          setState(() => _selectedIndex = index);
+        },
+      );
+    }
+
+    Widget operationTile({
+      required String operation,
+      required IconData icon,
+      required String title,
+    }) {
+      return ListTile(
+        leading: Icon(icon),
+        title: Text(title),
+        onTap: () => _openCashOperation(operation),
+      );
+    }
+
+    final hasCashOperations =
+        widget.organization.canViewCashAccounts ||
+        widget.organization.canViewOwnCashWallet ||
+        widget.organization.canDisburseCash ||
+        widget.organization.canViewCashReconciliation;
+    final organizationName = widget.organization.organizationName.trim();
+    final displayOrganizationName =
+        organizationName.toLowerCase().replaceAll(RegExp(r'\s+'), '') ==
+            'pettycash'
+        ? 'Mizan'
+        : organizationName;
+
+    return Drawer(
+      backgroundColor: Colors.white,
+      child: SafeArea(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(
+                    width: 160,
+                    height: 40,
+                    child: Image.asset(
+                      'assets/icons/mizan_app_logo_1024.png',
+                      fit: BoxFit.cover,
+                      alignment: Alignment.center,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    displayOrganizationName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: grey,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const Divider(height: 1),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                children: [
+                  tabTile(index: 0, icon: Icons.home_outlined, title: 'Home'),
+                  tabTile(
+                    index: 1,
+                    icon: Icons.assignment_outlined,
+                    title: 'Requests',
+                  ),
+                  tabTile(
+                    index: 2,
+                    icon: Icons.receipt_long_outlined,
+                    title: 'Expenses',
+                  ),
+                  tabTile(
+                    index: 3,
+                    icon: Icons.account_balance_wallet_outlined,
+                    title: 'Cash overview',
+                  ),
+                  tabTile(
+                    index: 4,
+                    icon: Icons.person_outline_rounded,
+                    title: 'Profile',
+                  ),
+                  if (widget.organization.isAdmin) ...[
+                    const Divider(indent: 16, endIndent: 16),
+                    ListTile(
+                      leading: const Icon(Icons.manage_accounts_outlined),
+                      title: const Text('Manage users'),
+                      onTap: () {
+                        Navigator.pop(context);
+                        _openOrganizationMembers();
+                      },
+                    ),
+                  ],
+                  if (hasCashOperations) ...[
+                    const Divider(indent: 16, endIndent: 16),
+                    const Padding(
+                      padding: EdgeInsets.fromLTRB(20, 8, 20, 4),
+                      child: Text(
+                        'CASH OPERATIONS',
+                        style: TextStyle(
+                          color: grey,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.8,
+                        ),
+                      ),
+                    ),
+                    if (widget.organization.canViewCashAccounts)
+                      operationTile(
+                        operation: 'accounts',
+                        icon: Icons.account_balance_outlined,
+                        title: 'Accounts',
+                      ),
+                    if (widget.organization.canViewOwnCashWallet)
+                      operationTile(
+                        operation: 'wallet',
+                        icon: Icons.account_balance_wallet_outlined,
+                        title: 'My wallet',
+                      ),
+                    if (widget.organization.canDisburseCash)
+                      operationTile(
+                        operation: 'disbursements',
+                        icon: Icons.payments_outlined,
+                        title: 'Disbursements',
+                      ),
+                    if (widget.organization.canViewCashReconciliation)
+                      operationTile(
+                        operation: 'reconciliation',
+                        icon: Icons.sync_alt_rounded,
+                        title: 'Reconciliation',
+                      ),
+                  ],
+                  const Divider(indent: 16, endIndent: 16),
+                  ListTile(
+                    leading: const Icon(Icons.notifications_outlined),
+                    title: const Text('Notifications'),
+                    trailing: _unreadNotificationCount > 0
+                        ? CircleAvatar(
+                            radius: 11,
+                            backgroundColor: black,
+                            child: Text(
+                              _unreadNotificationCount > 99
+                                  ? '99+'
+                                  : '$_unreadNotificationCount',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 9,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          )
+                        : null,
+                    onTap: () {
+                      Navigator.pop(context);
+                      _showNotifications();
+                    },
+                  ),
+                ],
+              ),
+            ),
+            const Divider(height: 1),
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 14),
+              child: Text(
+                'Built by Atif Ansari (Corpnix)',
+                style: TextStyle(color: grey, fontSize: 11),
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -369,133 +591,263 @@ class _DashboardPageState extends State<DashboardPage>
 
   @override
   Widget build(BuildContext context) {
-    const tabTitles = ['Home', 'Requests', 'Expenses', 'Reports', 'Profile'];
+    const tabTitles = ['Home', 'Requests', 'Expenses', 'Cash', 'Profile'];
+    final isDesktop = MediaQuery.sizeOf(context).width >= 1024;
 
     return Scaffold(
       backgroundColor: background,
+      drawer: isDesktop ? null : _buildNavigationDrawer(),
 
       body: SafeArea(
         bottom: false,
         child: Column(
           children: [
-            // TOP HEADER
-            Container(
-              color: background,
-              padding: const EdgeInsets.fromLTRB(22, 12, 18, 16),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          _selectedIndex == 0 ? greeting : 'Cashly workspace',
-                          style: const TextStyle(
-                            color: grey,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          _selectedIndex == 0
-                              ? '$firstName 👋'
-                              : tabTitles[_selectedIndex],
-                          style: const TextStyle(
-                            color: black,
-                            fontSize: 23,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -0.6,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        const CashlyConnectionIndicator(),
-                      ],
+            if (isDesktop)
+              _buildDesktopTopNavigation(tabTitles)
+            else
+              Container(
+                color: background,
+                padding: const EdgeInsets.fromLTRB(22, 12, 18, 16),
+                child: Row(
+                  children: [
+                    Builder(
+                      builder: (scaffoldContext) => _HeaderButton(
+                        icon: Icons.menu_rounded,
+                        hasNotification: false,
+                        onTap: () => Scaffold.of(scaffoldContext).openDrawer(),
+                      ),
                     ),
-                  ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _selectedIndex == 0 ? greeting : 'Mizan workspace',
+                            style: const TextStyle(
+                              color: grey,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            _selectedIndex == 0
+                                ? '$firstName 👋'
+                                : tabTitles[_selectedIndex],
+                            style: const TextStyle(
+                              color: black,
+                              fontSize: 23,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.6,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          const CashlyConnectionIndicator(),
+                        ],
+                      ),
+                    ),
 
-                  // Notification button
-                  _HeaderButton(
-                    icon: Icons.notifications_none_rounded,
-                    hasNotification: _unreadNotificationCount > 0,
-                    onTap: () => _showNotifications(),
-                  ),
+                    // Notification button
+                    _HeaderButton(
+                      icon: Icons.notifications_none_rounded,
+                      hasNotification: _unreadNotificationCount > 0,
+                      onTap: () => _showNotifications(),
+                    ),
 
-                  const SizedBox(width: 12),
+                    const SizedBox(width: 12),
 
-                  // Profile avatar
-                  GestureDetector(
-                    onTap: _showProfileMenu,
-                    child: CircleAvatar(
-                      radius: 21,
-                      backgroundColor: black,
-                      child: Text(
-                        initials,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 13,
+                    // Profile avatar
+                    GestureDetector(
+                      onTap: _showProfileMenu,
+                      child: CircleAvatar(
+                        radius: 21,
+                        backgroundColor: black,
+                        child: Text(
+                          initials,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 13,
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
 
             // PAGE CONTENT
             Expanded(
-              child: IndexedStack(index: _selectedIndex, children: pages),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 1280),
+                  child: IndexedStack(index: _selectedIndex, children: pages),
+                ),
+              ),
             ),
           ],
         ),
       ),
 
       // CUSTOM BOTTOM NAVIGATION
-      bottomNavigationBar: Container(
+      bottomNavigationBar: isDesktop
+          ? null
+          : Container(
+              color: Colors.white,
+              padding: const EdgeInsets.fromLTRB(12, 11, 12, 8),
+              child: SafeArea(
+                top: false,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    _NavItem(
+                      icon: Icons.home_outlined,
+                      selectedIcon: Icons.home_rounded,
+                      label: 'Home',
+                      isSelected: _selectedIndex == 0,
+                      onTap: () => setState(() => _selectedIndex = 0),
+                    ),
+                    _NavItem(
+                      icon: Icons.assignment_outlined,
+                      selectedIcon: Icons.assignment_rounded,
+                      label: 'Requests',
+                      isSelected: _selectedIndex == 1,
+                      onTap: () => setState(() => _selectedIndex = 1),
+                    ),
+                    _NavItem(
+                      icon: Icons.receipt_long_outlined,
+                      selectedIcon: Icons.receipt_long_rounded,
+                      label: 'Expenses',
+                      isSelected: _selectedIndex == 2,
+                      onTap: () => setState(() => _selectedIndex = 2),
+                    ),
+                    _NavItem(
+                      icon: Icons.account_balance_wallet_outlined,
+                      selectedIcon: Icons.account_balance_wallet_rounded,
+                      label: 'Cash',
+                      isSelected: _selectedIndex == 3,
+                      onTap: () => setState(() => _selectedIndex = 3),
+                    ),
+                    _NavItem(
+                      icon: Icons.person_outline_rounded,
+                      selectedIcon: Icons.person_rounded,
+                      label: 'Profile',
+                      isSelected: _selectedIndex == 4,
+                      onTap: () => setState(() => _selectedIndex = 4),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+    );
+  }
+
+  Widget _buildDesktopTopNavigation(List<String> tabTitles) {
+    const icons = [
+      Icons.home_outlined,
+      Icons.assignment_outlined,
+      Icons.receipt_long_outlined,
+      Icons.account_balance_wallet_outlined,
+      Icons.person_outline_rounded,
+    ];
+
+    return Container(
+      height: 76,
+      decoration: const BoxDecoration(
         color: Colors.white,
-        padding: const EdgeInsets.fromLTRB(12, 11, 12, 8),
-        child: SafeArea(
-          top: false,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              _NavItem(
-                icon: Icons.home_outlined,
-                selectedIcon: Icons.home_rounded,
-                label: 'Home',
-                isSelected: _selectedIndex == 0,
-                onTap: () => setState(() => _selectedIndex = 0),
+        border: Border(bottom: BorderSide(color: Color(0xFFE9EEEB))),
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 28),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 150,
+            height: 40,
+            child: Image.asset(
+              'assets/icons/mizan_app_logo_1024.png',
+              fit: BoxFit.cover,
+            ),
+          ),
+          const SizedBox(width: 20),
+          Expanded(
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: List.generate(
+                tabTitles.length,
+                (index) => _desktopNavItem(
+                  index: index,
+                  icon: icons[index],
+                  title: tabTitles[index],
+                ),
               ),
-              _NavItem(
-                icon: Icons.assignment_outlined,
-                selectedIcon: Icons.assignment_rounded,
-                label: 'Requests',
-                isSelected: _selectedIndex == 1,
-                onTap: () => setState(() => _selectedIndex = 1),
+            ),
+          ),
+          if (widget.organization.isAdmin) ...[
+            _HeaderButton(
+              icon: Icons.manage_accounts_outlined,
+              hasNotification: false,
+              onTap: _openOrganizationMembers,
+            ),
+            const SizedBox(width: 8),
+          ],
+          _HeaderButton(
+            icon: Icons.notifications_none_rounded,
+            hasNotification: _unreadNotificationCount > 0,
+            onTap: _showNotifications,
+          ),
+          const SizedBox(width: 12),
+          GestureDetector(
+            onTap: _showProfileMenu,
+            child: CircleAvatar(
+              radius: 21,
+              backgroundColor: black,
+              child: Text(
+                initials,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 13,
+                ),
               ),
-              _NavItem(
-                icon: Icons.receipt_long_outlined,
-                selectedIcon: Icons.receipt_long_rounded,
-                label: 'Expenses',
-                isSelected: _selectedIndex == 2,
-                onTap: () => setState(() => _selectedIndex = 2),
-              ),
-              _NavItem(
-                icon: Icons.account_balance_wallet_outlined,
-                selectedIcon: Icons.account_balance_wallet_rounded,
-                label: 'Cash',
-                isSelected: _selectedIndex == 3,
-                onTap: () => setState(() => _selectedIndex = 3),
-              ),
-              _NavItem(
-                icon: Icons.person_outline_rounded,
-                selectedIcon: Icons.person_rounded,
-                label: 'Profile',
-                isSelected: _selectedIndex == 4,
-                onTap: () => setState(() => _selectedIndex = 4),
-              ),
-            ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _desktopNavItem({
+    required int index,
+    required IconData icon,
+    required String title,
+  }) {
+    final isSelected = _selectedIndex == index;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 3),
+      child: Material(
+        color: isSelected ? const Color(0xFFEAF2EF) : Colors.transparent,
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: () => setState(() => _selectedIndex = index),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 18, color: isSelected ? black : grey),
+                const SizedBox(width: 7),
+                Text(
+                  title,
+                  style: TextStyle(
+                    color: isSelected ? black : grey,
+                    fontSize: 13,
+                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -1714,6 +2066,12 @@ class _ProfileTab extends StatelessWidget {
             icon: Icons.person_outline,
             title: 'Full name',
             value: authContext.fullName,
+          ),
+
+          _ProfileInfoTile(
+            icon: Icons.alternate_email_rounded,
+            title: 'Username',
+            value: authContext.username,
           ),
 
           _ProfileInfoTile(

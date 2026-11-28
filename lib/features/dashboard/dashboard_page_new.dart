@@ -89,7 +89,7 @@ class _DashboardPageState extends State<DashboardPage> {
       builder: (context) => AlertDialog(
         backgroundColor: Colors.white,
         title: const Text('Logout'),
-        content: const Text('Are you sure you want to logout from Cashly?'),
+        content: const Text('Are you sure you want to logout from Mizan?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -285,7 +285,7 @@ class _DashboardPageState extends State<DashboardPage> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          _selectedIndex == 0 ? greeting : 'Cashly workspace',
+                          _selectedIndex == 0 ? greeting : 'Mizan workspace',
                           style: const TextStyle(
                             color: grey,
                             fontSize: 12,

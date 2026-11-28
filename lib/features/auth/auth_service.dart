@@ -34,11 +34,13 @@ class OrganizationAccess {
 class AuthContext {
   final User user;
   final String fullName;
+  final String username;
   final List<OrganizationAccess> organizations;
 
   const AuthContext({
     required this.user,
     required this.fullName,
+    required this.username,
     required this.organizations,
   });
 }
@@ -46,18 +48,44 @@ class AuthContext {
 class AuthService {
   final SupabaseClient _client = Supabase.instance.client;
 
-  Future<void> signIn({required String email, required String password}) async {
-    await _client.auth.signInWithPassword(
-      email: email.trim(),
-      password: password,
+  Future<void> signIn({
+    required String identifier,
+    required String password,
+  }) async {
+    final trimmedIdentifier = identifier.trim();
+    if (trimmedIdentifier.contains('@')) {
+      await _client.auth.signInWithPassword(
+        email: trimmedIdentifier,
+        password: password,
+      );
+      return;
+    }
+
+    final response = await _client.functions.invoke(
+      'username-login',
+      body: {'username': trimmedIdentifier, 'password': password},
     );
+    if (response.status < 200 || response.status >= 300) {
+      final data = response.data;
+      throw Exception(
+        data is Map
+            ? data['error']?.toString() ?? 'Invalid username or password.'
+            : 'Invalid username or password.',
+      );
+    }
+    final data = response.data;
+    final refreshToken = data is Map ? data['refreshToken']?.toString() : null;
+    if (refreshToken == null || refreshToken.isEmpty) {
+      throw Exception('Unable to complete sign-in.');
+    }
+    await _client.auth.setSession(refreshToken);
   }
 
   Future<AuthContext> loadUserAccess(User user) async {
     // Fetch profile
     final profile = await _client
         .from('profiles')
-        .select('full_name, is_active')
+        .select('full_name, first_name, last_name, username, is_active')
         .eq('id', user.id)
         .maybeSingle();
 
@@ -69,7 +97,13 @@ class AuthService {
       throw Exception('Your account has been deactivated.');
     }
 
-    final fullName = profile['full_name'] as String? ?? 'User';
+    final profileName = [
+      profile['first_name']?.toString().trim() ?? '',
+      profile['last_name']?.toString().trim() ?? '',
+    ].where((part) => part.isNotEmpty).join(' ');
+    final fullName = profileName.isNotEmpty
+        ? profileName
+        : profile['full_name'] as String? ?? 'User';
 
     // Fetch active memberships
     final memberships = await _client
@@ -130,6 +164,7 @@ class AuthService {
     return AuthContext(
       user: user,
       fullName: fullName,
+      username: profile['username']?.toString() ?? '',
       organizations: organizations,
     );
   }

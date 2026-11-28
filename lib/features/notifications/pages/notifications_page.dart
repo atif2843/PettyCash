@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../core/widgets/responsive_content.dart';
 import '../data/notification_repository.dart';
 import '../data/push_notification_service.dart';
 
@@ -38,7 +39,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
   void initState() {
     super.initState();
     _channel = Supabase.instance.client
-        .channel('cashly-notifications-page-${widget.userId}')
+        .channel('mizan-notifications-page-${widget.userId}')
         .onPostgresChanges(
           event: PostgresChangeEvent.all,
           schema: 'public',
@@ -159,117 +160,121 @@ class _NotificationsPageState extends State<NotificationsPage> {
           ),
         ],
       ),
-      body: Column(
-        children: [
-          if (pushAvailable)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(18, 8, 18, 8),
-              child: Container(
-                padding: const EdgeInsets.fromLTRB(15, 13, 9, 13),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: const Color(0xFFEAEAEA)),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(Icons.phone_android, color: _ink),
-                    const SizedBox(width: 11),
-                    const Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Android push notifications',
-                            style: TextStyle(fontWeight: FontWeight.w800),
-                          ),
-                          SizedBox(height: 3),
-                          Text(
-                            'Permission is requested only when you enable this.',
-                            style: TextStyle(
-                              color: Color(0xFF777777),
-                              fontSize: 11,
+      body: ResponsiveContent(
+        child: Column(
+          children: [
+            if (pushAvailable)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 8, 18, 8),
+                child: Container(
+                  padding: const EdgeInsets.fromLTRB(15, 13, 9, 13),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: const Color(0xFFEAEAEA)),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.phone_android, color: _ink),
+                      const SizedBox(width: 11),
+                      const Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Android push notifications',
+                              style: TextStyle(fontWeight: FontWeight.w800),
                             ),
-                          ),
-                        ],
+                            SizedBox(height: 3),
+                            Text(
+                              'Permission is requested only when you enable this.',
+                              style: TextStyle(
+                                color: Color(0xFF777777),
+                                fontSize: 11,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                    FutureBuilder<bool>(
-                      future: _pushEnabledFuture,
-                      builder: (context, snapshot) {
-                        if (snapshot.hasError) {
-                          return IconButton(
-                            tooltip: 'Retry loading push preference',
-                            onPressed: _reload,
-                            icon: const Icon(Icons.refresh),
+                      FutureBuilder<bool>(
+                        future: _pushEnabledFuture,
+                        builder: (context, snapshot) {
+                          if (snapshot.hasError) {
+                            return IconButton(
+                              tooltip: 'Retry loading push preference',
+                              onPressed: _reload,
+                              icon: const Icon(Icons.refresh),
+                            );
+                          }
+                          if (snapshot.connectionState ==
+                              ConnectionState.waiting) {
+                            return const SizedBox(
+                              width: 38,
+                              height: 38,
+                              child: Padding(
+                                padding: EdgeInsets.all(10),
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              ),
+                            );
+                          }
+                          return Switch(
+                            value: snapshot.data!,
+                            onChanged: _updatingPush ? null : _setPushEnabled,
                           );
-                        }
-                        if (snapshot.connectionState ==
-                            ConnectionState.waiting) {
-                          return const SizedBox(
-                            width: 38,
-                            height: 38,
-                            child: Padding(
-                              padding: EdgeInsets.all(10),
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            ),
-                          );
-                        }
-                        return Switch(
-                          value: snapshot.data!,
-                          onChanged: _updatingPush ? null : _setPushEnabled,
-                        );
-                      },
-                    ),
-                  ],
+                        },
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
-          Expanded(
-            child: FutureBuilder<List<Map<String, dynamic>>>(
-              future: _notificationsFuture,
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(
-                    child: CircularProgressIndicator(color: _ink),
-                  );
-                }
-                if (snapshot.hasError) {
-                  return _NotificationEmptyState(
-                    icon: Icons.cloud_off_outlined,
-                    title: 'Notifications could not be loaded',
-                    message: snapshot.error.toString(),
-                    action: OutlinedButton(
-                      onPressed: _reload,
-                      child: const Text('Try again'),
-                    ),
-                  );
-                }
-                final notifications = snapshot.data ?? const [];
-                if (notifications.isEmpty) {
-                  return const _NotificationEmptyState(
-                    icon: Icons.notifications_none_rounded,
-                    title: 'You are all caught up',
-                    message:
-                        'New request, expense, and cash updates will appear here.',
-                  );
-                }
-                return ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(18, 8, 18, 24),
-                  itemCount: notifications.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 9),
-                  itemBuilder: (context, index) {
-                    final notification = notifications[index];
-                    return _NotificationCard(
-                      notification: notification,
-                      onTap: () => _openNotification(notification),
+            Expanded(
+              child: FutureBuilder<List<Map<String, dynamic>>>(
+                future: _notificationsFuture,
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState == ConnectionState.waiting) {
+                    return const Center(
+                      child: CircularProgressIndicator(color: _ink),
                     );
-                  },
-                );
-              },
+                  }
+                  if (snapshot.hasError) {
+                    return _NotificationEmptyState(
+                      icon: Icons.cloud_off_outlined,
+                      title: 'Notifications could not be loaded',
+                      message: snapshot.error.toString(),
+                      action: OutlinedButton(
+                        onPressed: _reload,
+                        child: const Text('Try again'),
+                      ),
+                    );
+                  }
+                  final notifications = snapshot.data ?? const [];
+                  if (notifications.isEmpty) {
+                    return const _NotificationEmptyState(
+                      icon: Icons.notifications_none_rounded,
+                      title: 'You are all caught up',
+                      message:
+                          'New request, expense, and cash updates will appear here.',
+                    );
+                  }
+                  return ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(18, 8, 18, 24),
+                    itemCount: notifications.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 9),
+                    itemBuilder: (context, index) {
+                      final notification = notifications[index];
+                      return _NotificationCard(
+                        notification: notification,
+                        onTap: () => _openNotification(notification),
+                      );
+                    },
+                  );
+                },
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -334,7 +339,7 @@ class _NotificationCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      (notification['title'] ?? 'Cashly update').toString(),
+                      (notification['title'] ?? 'Mizan update').toString(),
                       style: TextStyle(
                         fontWeight: unread ? FontWeight.w800 : FontWeight.w600,
                         fontSize: 13,

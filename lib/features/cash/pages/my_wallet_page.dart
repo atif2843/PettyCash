@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/sync/cashly_sync_service.dart';
+import '../../../core/widgets/responsive_content.dart';
 import '../../../core/widgets/refreshable_message.dart';
 
 import '../data/cash_repository.dart';
@@ -98,144 +99,147 @@ class _MyWalletPageState extends State<MyWalletPage> {
           style: TextStyle(fontWeight: FontWeight.w800),
         ),
       ),
-      body: FutureBuilder<_WalletSummary>(
-        future: _future,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting &&
-              !snapshot.hasData) {
-            return const Center(child: CircularProgressIndicator(color: ink));
-          }
+      body: ResponsiveContent(
+        child: FutureBuilder<_WalletSummary>(
+          future: _future,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting &&
+                !snapshot.hasData) {
+              return const Center(child: CircularProgressIndicator(color: ink));
+            }
 
-          if (snapshot.hasError) {
-            return RefreshableMessage(
+            if (snapshot.hasError) {
+              return RefreshableMessage(
+                onRefresh: _refresh,
+                child: _MessageState(
+                  icon: Icons.lock_outline_rounded,
+                  title: 'Wallet unavailable',
+                  message: _friendlyError(snapshot.error),
+                  actionLabel: 'Retry',
+                  onAction: _refresh,
+                ),
+              );
+            }
+
+            final wallet = snapshot.data!;
+
+            return RefreshIndicator(
+              color: ink,
               onRefresh: _refresh,
-              child: _MessageState(
-                icon: Icons.lock_outline_rounded,
-                title: 'Wallet unavailable',
-                message: _friendlyError(snapshot.error),
-                actionLabel: 'Retry',
-                onAction: _refresh,
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+                children: [
+                  _SummaryGrid(
+                    currencyCode: wallet.currencyCode,
+                    currentlyHeld: wallet.currentlyHeld,
+                    disbursed: wallet.disbursed,
+                    reportedExpenses: wallet.reportedExpenses,
+                    notYetIssued: wallet.notYetIssued,
+                  ),
+                  const SizedBox(height: 18),
+                  const Text(
+                    'My active cash requests',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      color: ink,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  if (wallet.activeRequests.isEmpty)
+                    const _MessageState(
+                      icon: Icons.account_balance_wallet_outlined,
+                      title: 'No active wallet items',
+                      message:
+                          'Approved or partially disbursed cash requests will appear here.',
+                    )
+                  else
+                    ListView.separated(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      itemCount: wallet.activeRequests.length,
+                      separatorBuilder: (context, index) =>
+                          const SizedBox(height: 10),
+                      itemBuilder: (context, index) {
+                        final request = wallet.activeRequests[index];
+                        return Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(color: const Color(0xFFEAEAEA)),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      request['request_number']?.toString() ??
+                                          'Cash request',
+                                      style: const TextStyle(
+                                        color: ink,
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  ),
+                                  Text(
+                                    request['status']?.toString() ?? 'active',
+                                    style: const TextStyle(
+                                      color: Color(0xFF666666),
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                request['purpose']?.toString() ??
+                                    'Cash activity',
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: Color(0xFF666666),
+                                  fontSize: 12,
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: _Metric(
+                                      label: 'Approved',
+                                      value: CashRepository.formatMoney(
+                                        _toInt(request['approved_minor']),
+                                        currency: wallet.currencyCode,
+                                      ),
+                                    ),
+                                  ),
+                                  Expanded(
+                                    child: _Metric(
+                                      label: 'Remaining',
+                                      value: CashRepository.formatMoney(
+                                        _toInt(request['remaining_minor']),
+                                        currency: wallet.currencyCode,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                ],
               ),
             );
-          }
-
-          final wallet = snapshot.data!;
-
-          return RefreshIndicator(
-            color: ink,
-            onRefresh: _refresh,
-            child: ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
-              children: [
-                _SummaryGrid(
-                  currencyCode: wallet.currencyCode,
-                  currentlyHeld: wallet.currentlyHeld,
-                  disbursed: wallet.disbursed,
-                  reportedExpenses: wallet.reportedExpenses,
-                  notYetIssued: wallet.notYetIssued,
-                ),
-                const SizedBox(height: 18),
-                const Text(
-                  'My active cash requests',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                    color: ink,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                if (wallet.activeRequests.isEmpty)
-                  const _MessageState(
-                    icon: Icons.account_balance_wallet_outlined,
-                    title: 'No active wallet items',
-                    message:
-                        'Approved or partially disbursed cash requests will appear here.',
-                  )
-                else
-                  ListView.separated(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    itemCount: wallet.activeRequests.length,
-                    separatorBuilder: (context, index) =>
-                        const SizedBox(height: 10),
-                    itemBuilder: (context, index) {
-                      final request = wallet.activeRequests[index];
-                      return Container(
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(18),
-                          border: Border.all(color: const Color(0xFFEAEAEA)),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    request['request_number']?.toString() ??
-                                        'Cash request',
-                                    style: const TextStyle(
-                                      color: ink,
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w800,
-                                    ),
-                                  ),
-                                ),
-                                Text(
-                                  request['status']?.toString() ?? 'active',
-                                  style: const TextStyle(
-                                    color: Color(0xFF666666),
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              request['purpose']?.toString() ?? 'Cash activity',
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: Color(0xFF666666),
-                                fontSize: 12,
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: _Metric(
-                                    label: 'Approved',
-                                    value: CashRepository.formatMoney(
-                                      _toInt(request['approved_minor']),
-                                      currency: wallet.currencyCode,
-                                    ),
-                                  ),
-                                ),
-                                Expanded(
-                                  child: _Metric(
-                                    label: 'Remaining',
-                                    value: CashRepository.formatMoney(
-                                      _toInt(request['remaining_minor']),
-                                      currency: wallet.currencyCode,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      );
-                    },
-                  ),
-              ],
-            ),
-          );
-        },
+          },
+        ),
       ),
     );
   }
@@ -297,17 +301,21 @@ class _SummaryGrid extends StatelessWidget {
       ),
     ];
 
-    return GridView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      itemCount: cards.length,
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2,
-        crossAxisSpacing: 12,
-        mainAxisSpacing: 12,
-        childAspectRatio: 1.56,
-      ),
-      itemBuilder: (context, index) => cards[index],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          itemCount: cards.length,
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: constraints.maxWidth >= 900 ? 4 : 2,
+            crossAxisSpacing: 12,
+            mainAxisSpacing: 12,
+            childAspectRatio: 1.56,
+          ),
+          itemBuilder: (context, index) => cards[index],
+        );
+      },
     );
   }
 }

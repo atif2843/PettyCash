@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'auth_service.dart';
 import 'login_page.dart';
 import 'organization_selection_page.dart';
+import 'force_password_change_page.dart';
 import '../dashboard/dashboard_page.dart';
 
 class AuthGate extends StatelessWidget {
@@ -18,6 +19,10 @@ class AuthGate extends StatelessWidget {
 
         if (session == null) {
           return const LoginPage();
+        }
+
+        if (session.user.appMetadata['must_change_password'] == true) {
+          return ForcePasswordChangePage(email: session.user.email ?? '');
         }
 
         return _AuthenticatedSession(

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/sync/cashly_sync_service.dart';
+import '../../../core/widgets/responsive_content.dart';
 import '../../../core/widgets/refreshable_message.dart';
 
 import '../data/cash_repository.dart';
@@ -76,60 +77,63 @@ class _DisbursementQueuePageState extends State<DisbursementQueuePage> {
           style: TextStyle(fontWeight: FontWeight.w800),
         ),
       ),
-      body: FutureBuilder<List<Map<String, dynamic>>>(
-        future: _future,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting &&
-              !snapshot.hasData) {
-            return const Center(child: CircularProgressIndicator(color: ink));
-          }
+      body: ResponsiveContent(
+        child: FutureBuilder<List<Map<String, dynamic>>>(
+          future: _future,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting &&
+                !snapshot.hasData) {
+              return const Center(child: CircularProgressIndicator(color: ink));
+            }
 
-          if (snapshot.hasError) {
-            return RefreshableMessage(
+            if (snapshot.hasError) {
+              return RefreshableMessage(
+                onRefresh: _refresh,
+                child: _MessageState(
+                  icon: Icons.lock_outline_rounded,
+                  title: 'Queue unavailable',
+                  message: _friendlyError(snapshot.error),
+                  actionLabel: 'Retry',
+                  onAction: _refresh,
+                ),
+              );
+            }
+
+            final requests = snapshot.data ?? const <Map<String, dynamic>>[];
+
+            if (requests.isEmpty) {
+              return RefreshableMessage(
+                onRefresh: _refresh,
+                child: const _MessageState(
+                  icon: Icons.check_circle_outline_rounded,
+                  title: 'No pending disbursements',
+                  message:
+                      'Approved or partially disbursed requests will appear here.',
+                ),
+              );
+            }
+
+            return RefreshIndicator(
+              color: ink,
               onRefresh: _refresh,
-              child: _MessageState(
-                icon: Icons.lock_outline_rounded,
-                title: 'Queue unavailable',
-                message: _friendlyError(snapshot.error),
-                actionLabel: 'Retry',
-                onAction: _refresh,
+              child: ListView.separated(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
+                itemCount: requests.length,
+                separatorBuilder: (context, index) =>
+                    const SizedBox(height: 12),
+                itemBuilder: (context, index) {
+                  final request = requests[index];
+                  return _DisbursementCard(
+                    request: request,
+                    repository: _repository,
+                    onSubmitted: _refresh,
+                  );
+                },
               ),
             );
-          }
-
-          final requests = snapshot.data ?? const <Map<String, dynamic>>[];
-
-          if (requests.isEmpty) {
-            return RefreshableMessage(
-              onRefresh: _refresh,
-              child: const _MessageState(
-                icon: Icons.check_circle_outline_rounded,
-                title: 'No pending disbursements',
-                message:
-                    'Approved or partially disbursed requests will appear here.',
-              ),
-            );
-          }
-
-          return RefreshIndicator(
-            color: ink,
-            onRefresh: _refresh,
-            child: ListView.separated(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
-              itemCount: requests.length,
-              separatorBuilder: (context, index) => const SizedBox(height: 12),
-              itemBuilder: (context, index) {
-                final request = requests[index];
-                return _DisbursementCard(
-                  request: request,
-                  repository: _repository,
-                  onSubmitted: _refresh,
-                );
-              },
-            ),
-          );
-        },
+          },
+        ),
       ),
     );
   }
@@ -450,202 +454,205 @@ class _DisbursementFormPageState extends State<_DisbursementFormPage> {
           style: TextStyle(fontWeight: FontWeight.w800),
         ),
       ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 30),
-          child: Form(
-            key: _formKey,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(18),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: const Color(0xFFEAEAEA)),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        widget.request['request_number']?.toString() ??
-                            'Request',
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
-                          color: ink,
+      body: ResponsiveContent(
+        maxWidth: 900,
+        child: SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 30),
+            child: Form(
+              key: _formKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(18),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: const Color(0xFFEAEAEA)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          widget.request['request_number']?.toString() ??
+                              'Request',
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                            color: ink,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        widget.request['purpose']?.toString() ?? 'Purpose',
-                        style: const TextStyle(
-                          fontSize: 13,
-                          color: Color(0xFF666666),
+                        const SizedBox(height: 8),
+                        Text(
+                          widget.request['purpose']?.toString() ?? 'Purpose',
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: Color(0xFF666666),
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 14),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              'Approved: ${CashRepository.formatMoney(requestAmount, currency: 'SAR')}',
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                color: Color(0xFF444444),
+                        const SizedBox(height: 14),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                'Approved: ${CashRepository.formatMoney(requestAmount, currency: 'SAR')}',
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: Color(0xFF444444),
+                                ),
                               ),
                             ),
-                          ),
-                          Expanded(
-                            child: Text(
-                              'Remaining: ${CashRepository.formatMoney(remaining, currency: 'SAR')}',
-                              textAlign: TextAlign.end,
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                color: Color(0xFF237A4B),
+                            Expanded(
+                              child: Text(
+                                'Remaining: ${CashRepository.formatMoney(remaining, currency: 'SAR')}',
+                                textAlign: TextAlign.end,
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: Color(0xFF237A4B),
+                                ),
                               ),
                             ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 20),
-                const Text(
-                  'Cash account',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
-                    color: Color(0xFF666666),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                DropdownButtonFormField<String>(
-                  initialValue: _selectedAccountId,
-                  isExpanded: true,
-                  decoration: InputDecoration(
-                    filled: true,
-                    fillColor: Colors.white,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(15),
-                      borderSide: const BorderSide(color: Color(0xFFEAEAEA)),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(15),
-                      borderSide: const BorderSide(color: Color(0xFFEAEAEA)),
-                    ),
-                  ),
-                  items: _accounts
-                      .map(
-                        (account) => DropdownMenuItem<String>(
-                          value: account['id'].toString(),
-                          child: Text(account['name'].toString()),
+                          ],
                         ),
-                      )
-                      .toList(),
-                  onChanged: (value) =>
-                      setState(() => _selectedAccountId = value),
-                ),
-                const SizedBox(height: 18),
-                const Text(
-                  'Amount',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
-                    color: Color(0xFF666666),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                TextFormField(
-                  controller: _amountController,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  decoration: InputDecoration(
-                    prefixText: 'SAR ',
-                    filled: true,
-                    fillColor: Colors.white,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(15),
-                      borderSide: const BorderSide(color: Color(0xFFEAEAEA)),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(15),
-                      borderSide: const BorderSide(color: Color(0xFFEAEAEA)),
+                      ],
                     ),
                   ),
-                  validator: (value) {
-                    final amount = _parseAmount(value ?? '');
-                    if (amount <= 0) {
-                      return 'Enter an amount greater than zero.';
-                    }
-                    if (amount > remaining) {
-                      return 'Amount exceeds remaining approved cash.';
-                    }
-                    return null;
-                  },
-                ),
-                const SizedBox(height: 18),
-                const Text(
-                  'Reference (optional)',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
-                    color: Color(0xFF666666),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                TextFormField(
-                  controller: _referenceController,
-                  maxLength: 180,
-                  decoration: InputDecoration(
-                    hintText: 'e.g. Payroll advance',
-                    filled: true,
-                    fillColor: Colors.white,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(15),
-                      borderSide: const BorderSide(color: Color(0xFFEAEAEA)),
-                    ),
-                    enabledBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(15),
-                      borderSide: const BorderSide(color: Color(0xFFEAEAEA)),
+                  const SizedBox(height: 20),
+                  const Text(
+                    'Cash account',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF666666),
                     ),
                   ),
-                ),
-                const SizedBox(height: 26),
-                SizedBox(
-                  width: double.infinity,
-                  height: 54,
-                  child: FilledButton(
-                    onPressed: _submitting ? null : _submit,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: ink,
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
+                  const SizedBox(height: 8),
+                  DropdownButtonFormField<String>(
+                    initialValue: _selectedAccountId,
+                    isExpanded: true,
+                    decoration: InputDecoration(
+                      filled: true,
+                      fillColor: Colors.white,
+                      border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(15),
+                        borderSide: const BorderSide(color: Color(0xFFEAEAEA)),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(15),
+                        borderSide: const BorderSide(color: Color(0xFFEAEAEA)),
                       ),
                     ),
-                    child: _submitting
-                        ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
-                            ),
-                          )
-                        : const Text(
-                            'Record disbursement',
-                            style: TextStyle(fontWeight: FontWeight.w800),
+                    items: _accounts
+                        .map(
+                          (account) => DropdownMenuItem<String>(
+                            value: account['id'].toString(),
+                            child: Text(account['name'].toString()),
                           ),
+                        )
+                        .toList(),
+                    onChanged: (value) =>
+                        setState(() => _selectedAccountId = value),
                   ),
-                ),
-              ],
+                  const SizedBox(height: 18),
+                  const Text(
+                    'Amount',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF666666),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  TextFormField(
+                    controller: _amountController,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    decoration: InputDecoration(
+                      prefixText: 'SAR ',
+                      filled: true,
+                      fillColor: Colors.white,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(15),
+                        borderSide: const BorderSide(color: Color(0xFFEAEAEA)),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(15),
+                        borderSide: const BorderSide(color: Color(0xFFEAEAEA)),
+                      ),
+                    ),
+                    validator: (value) {
+                      final amount = _parseAmount(value ?? '');
+                      if (amount <= 0) {
+                        return 'Enter an amount greater than zero.';
+                      }
+                      if (amount > remaining) {
+                        return 'Amount exceeds remaining approved cash.';
+                      }
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 18),
+                  const Text(
+                    'Reference (optional)',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF666666),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  TextFormField(
+                    controller: _referenceController,
+                    maxLength: 180,
+                    decoration: InputDecoration(
+                      hintText: 'e.g. Payroll advance',
+                      filled: true,
+                      fillColor: Colors.white,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(15),
+                        borderSide: const BorderSide(color: Color(0xFFEAEAEA)),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(15),
+                        borderSide: const BorderSide(color: Color(0xFFEAEAEA)),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 26),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 54,
+                    child: FilledButton(
+                      onPressed: _submitting ? null : _submit,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: ink,
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(15),
+                        ),
+                      ),
+                      child: _submitting
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Text(
+                              'Record disbursement',
+                              style: TextStyle(fontWeight: FontWeight.w800),
+                            ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

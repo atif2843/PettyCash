@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/widgets/responsive_content.dart';
 import '../../../core/widgets/refreshable_message.dart';
 import '../../../core/sync/cashly_sync_service.dart';
 
@@ -103,73 +104,76 @@ class _CashAccountsPageState extends State<CashAccountsPage> {
               child: const Icon(Icons.add, color: Colors.white),
             )
           : null,
-      body: FutureBuilder<List<Map<String, dynamic>>>(
-        future: _future,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting &&
-              !snapshot.hasData) {
-            return const Center(child: CircularProgressIndicator(color: ink));
-          }
+      body: ResponsiveContent(
+        child: FutureBuilder<List<Map<String, dynamic>>>(
+          future: _future,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting &&
+                !snapshot.hasData) {
+              return const Center(child: CircularProgressIndicator(color: ink));
+            }
 
-          if (snapshot.hasError) {
-            return RefreshableMessage(
+            if (snapshot.hasError) {
+              return RefreshableMessage(
+                onRefresh: _refresh,
+                child: _MessageState(
+                  icon: Icons.lock_outline_rounded,
+                  title: 'Accounts unavailable',
+                  message: _friendlyError(snapshot.error),
+                  actionLabel: 'Retry',
+                  onAction: _refresh,
+                ),
+              );
+            }
+
+            final accounts = snapshot.data ?? const <Map<String, dynamic>>[];
+            if (accounts.isEmpty) {
+              return RefreshableMessage(
+                onRefresh: _refresh,
+                child: _MessageState(
+                  icon: Icons.account_balance_wallet_outlined,
+                  title: 'No cash accounts found',
+                  message: _canManageAccounts
+                      ? 'Create a cash account to start managing allocations.'
+                      : 'No company cash accounts are available yet. Contact an administrator.',
+                ),
+              );
+            }
+
+            return RefreshIndicator(
+              color: ink,
               onRefresh: _refresh,
-              child: _MessageState(
-                icon: Icons.lock_outline_rounded,
-                title: 'Accounts unavailable',
-                message: _friendlyError(snapshot.error),
-                actionLabel: 'Retry',
-                onAction: _refresh,
-              ),
-            );
-          }
-
-          final accounts = snapshot.data ?? const <Map<String, dynamic>>[];
-          if (accounts.isEmpty) {
-            return RefreshableMessage(
-              onRefresh: _refresh,
-              child: _MessageState(
-                icon: Icons.account_balance_wallet_outlined,
-                title: 'No cash accounts found',
-                message: _canManageAccounts
-                    ? 'Create a cash account to start managing allocations.'
-                    : 'No company cash accounts are available yet. Contact an administrator.',
-              ),
-            );
-          }
-
-          return RefreshIndicator(
-            color: ink,
-            onRefresh: _refresh,
-            child: ListView.separated(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(20, 6, 20, 28),
-              itemCount: accounts.length,
-              separatorBuilder: (context, index) => const SizedBox(height: 12),
-              itemBuilder: (context, index) {
-                final account = accounts[index];
-                return _CashAccountCard(
-                  account: account,
-                  onTap: () {
-                    Navigator.of(context)
-                        .push(
-                          MaterialPageRoute(
-                            builder: (_) => CashAccountDetailPage(
-                              account: account,
-                              repository: _repository,
-                              canManageAccounts: _canManageAccounts,
+              child: ListView.separated(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(20, 6, 20, 28),
+                itemCount: accounts.length,
+                separatorBuilder: (context, index) =>
+                    const SizedBox(height: 12),
+                itemBuilder: (context, index) {
+                  final account = accounts[index];
+                  return _CashAccountCard(
+                    account: account,
+                    onTap: () {
+                      Navigator.of(context)
+                          .push(
+                            MaterialPageRoute(
+                              builder: (_) => CashAccountDetailPage(
+                                account: account,
+                                repository: _repository,
+                                canManageAccounts: _canManageAccounts,
+                              ),
                             ),
-                          ),
-                        )
-                        .then((changed) {
-                          if (changed == true && mounted) _refresh();
-                        });
-                  },
-                );
-              },
-            ),
-          );
-        },
+                          )
+                          .then((changed) {
+                            if (changed == true && mounted) _refresh();
+                          });
+                    },
+                  );
+                },
+              ),
+            );
+          },
+        ),
       ),
     );
   }
@@ -534,191 +538,193 @@ class _CashAccountDetailPageState extends State<CashAccountDetailPage> {
               ]
             : null,
       ),
-      body: FutureBuilder<_CashAccountDetailData>(
-        future: _future,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting &&
-              !snapshot.hasData) {
-            return const Center(child: CircularProgressIndicator(color: ink));
-          }
-          if (snapshot.hasError) {
-            return RefreshableMessage(
+      body: ResponsiveContent(
+        child: FutureBuilder<_CashAccountDetailData>(
+          future: _future,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState == ConnectionState.waiting &&
+                !snapshot.hasData) {
+              return const Center(child: CircularProgressIndicator(color: ink));
+            }
+            if (snapshot.hasError) {
+              return RefreshableMessage(
+                onRefresh: _refresh,
+                child: _MessageState(
+                  icon: Icons.cloud_off_outlined,
+                  title: 'Transactions unavailable',
+                  message: snapshot.error.toString(),
+                  actionLabel: 'Retry',
+                  onAction: _refresh,
+                ),
+              );
+            }
+
+            final data = snapshot.data!;
+            final account = data.account;
+            final transactions = data.transactions;
+
+            return RefreshIndicator(
+              color: ink,
               onRefresh: _refresh,
-              child: _MessageState(
-                icon: Icons.cloud_off_outlined,
-                title: 'Transactions unavailable',
-                message: snapshot.error.toString(),
-                actionLabel: 'Retry',
-                onAction: _refresh,
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(20, 8, 20, 30),
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(18),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: const Color(0xFFEAEAEA)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          account['name']?.toString() ?? 'Cash account',
+                          style: const TextStyle(
+                            color: ink,
+                            fontSize: 20,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        _SummaryRow(
+                          label: 'Available balance',
+                          value: CashRepository.formatMoney(
+                            balanceMinor,
+                            currency: (account['currency_code'] ?? 'SAR')
+                                .toString(),
+                          ),
+                        ),
+                        _SummaryRow(
+                          label: 'Status',
+                          value: account['is_active'] == true
+                              ? 'Active'
+                              : 'Inactive',
+                        ),
+                        _SummaryRow(
+                          label: 'Account ID',
+                          value: accountId.substring(0, 8),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (widget.canManageAccounts) ...[
+                    const SizedBox(height: 14),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.icon(
+                        onPressed: account['is_active'] == true
+                            ? _addFunds
+                            : null,
+                        icon: const Icon(Icons.add_circle_outline),
+                        label: const Text('Add funds'),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: ink,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Opening balance is available only before the first ledger transaction. Use replenishment for subsequent funding.',
+                      style: const TextStyle(
+                        color: Color(0xFF777777),
+                        fontSize: 11,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 18),
+                  const Text(
+                    'Recent transactions',
+                    style: TextStyle(
+                      color: ink,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  if (transactions.isEmpty)
+                    const _MessageState(
+                      icon: Icons.receipt_long_outlined,
+                      title: 'No transactions yet',
+                      message:
+                          'Opening balance and replenishment entries will appear here.',
+                    )
+                  else
+                    ListView.separated(
+                      physics: const NeverScrollableScrollPhysics(),
+                      shrinkWrap: true,
+                      itemCount: transactions.length,
+                      separatorBuilder: (context, index) =>
+                          const SizedBox(height: 10),
+                      itemBuilder: (context, index) {
+                        final transaction = transactions[index];
+                        return Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(color: const Color(0xFFEAEAEA)),
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      (transaction['transaction_type'] ??
+                                              'transaction')
+                                          .toString()
+                                          .replaceAll('_', ' '),
+                                      style: const TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w700,
+                                        color: ink,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      transaction['reference']?.toString() ??
+                                          transaction['description']
+                                              ?.toString() ??
+                                          'Cash ledger entry',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        color: Color(0xFF666666),
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Text(
+                                '${transaction['direction'] == 'out' ? '−' : '+'}${CashRepository.formatMoney(_toInt(transaction['amount_minor']), currency: (_account['currency_code'] ?? 'SAR').toString())}',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w800,
+                                  color: transaction['direction'] == 'out'
+                                      ? const Color(0xFF9B2E2E)
+                                      : const Color(0xFF176B43),
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                ],
               ),
             );
-          }
-
-          final data = snapshot.data!;
-          final account = data.account;
-          final transactions = data.transactions;
-
-          return RefreshIndicator(
-            color: ink,
-            onRefresh: _refresh,
-            child: ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(20, 8, 20, 30),
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(18),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: const Color(0xFFEAEAEA)),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        account['name']?.toString() ?? 'Cash account',
-                        style: const TextStyle(
-                          color: ink,
-                          fontSize: 20,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      _SummaryRow(
-                        label: 'Available balance',
-                        value: CashRepository.formatMoney(
-                          balanceMinor,
-                          currency: (account['currency_code'] ?? 'SAR')
-                              .toString(),
-                        ),
-                      ),
-                      _SummaryRow(
-                        label: 'Status',
-                        value: account['is_active'] == true
-                            ? 'Active'
-                            : 'Inactive',
-                      ),
-                      _SummaryRow(
-                        label: 'Account ID',
-                        value: accountId.substring(0, 8),
-                      ),
-                    ],
-                  ),
-                ),
-                if (widget.canManageAccounts) ...[
-                  const SizedBox(height: 14),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton.icon(
-                      onPressed: account['is_active'] == true
-                          ? _addFunds
-                          : null,
-                      icon: const Icon(Icons.add_circle_outline),
-                      label: const Text('Add funds'),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: ink,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Opening balance is available only before the first ledger transaction. Use replenishment for subsequent funding.',
-                    style: const TextStyle(
-                      color: Color(0xFF777777),
-                      fontSize: 11,
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 18),
-                const Text(
-                  'Recent transactions',
-                  style: TextStyle(
-                    color: ink,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 10),
-                if (transactions.isEmpty)
-                  const _MessageState(
-                    icon: Icons.receipt_long_outlined,
-                    title: 'No transactions yet',
-                    message:
-                        'Opening balance and replenishment entries will appear here.',
-                  )
-                else
-                  ListView.separated(
-                    physics: const NeverScrollableScrollPhysics(),
-                    shrinkWrap: true,
-                    itemCount: transactions.length,
-                    separatorBuilder: (context, index) =>
-                        const SizedBox(height: 10),
-                    itemBuilder: (context, index) {
-                      final transaction = transactions[index];
-                      return Container(
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(18),
-                          border: Border.all(color: const Color(0xFFEAEAEA)),
-                        ),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    (transaction['transaction_type'] ??
-                                            'transaction')
-                                        .toString()
-                                        .replaceAll('_', ' '),
-                                    style: const TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w700,
-                                      color: ink,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    transaction['reference']?.toString() ??
-                                        transaction['description']
-                                            ?.toString() ??
-                                        'Cash ledger entry',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      color: Color(0xFF666666),
-                                      fontSize: 12,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            Text(
-                              '${transaction['direction'] == 'out' ? '−' : '+'}${CashRepository.formatMoney(_toInt(transaction['amount_minor']), currency: (_account['currency_code'] ?? 'SAR').toString())}',
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w800,
-                                color: transaction['direction'] == 'out'
-                                    ? const Color(0xFF9B2E2E)
-                                    : const Color(0xFF176B43),
-                              ),
-                            ),
-                          ],
-                        ),
-                      );
-                    },
-                  ),
-              ],
-            ),
-          );
-        },
+          },
+        ),
       ),
     );
   }

@@ -13,7 +13,7 @@ class LoginPage extends StatefulWidget {
 class _LoginPageState extends State<LoginPage> {
   final _formKey = GlobalKey<FormState>();
 
-  final _emailController = TextEditingController();
+  final _identifierController = TextEditingController();
   final _passwordController = TextEditingController();
 
   final _authService = AuthService();
@@ -27,7 +27,7 @@ class _LoginPageState extends State<LoginPage> {
 
   @override
   void dispose() {
-    _emailController.dispose();
+    _identifierController.dispose();
     _passwordController.dispose();
     super.dispose();
   }
@@ -39,7 +39,7 @@ class _LoginPageState extends State<LoginPage> {
 
     try {
       await _authService.signIn(
-        email: _emailController.text,
+        identifier: _identifierController.text,
         password: _passwordController.text,
       );
 
@@ -57,7 +57,7 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   Future<void> _forgotPassword() async {
-    final email = _emailController.text.trim();
+    final email = _identifierController.text.trim();
 
     if (email.isEmpty || !RegExp(r'^[^@]+@[^@]+\.[^@]+$').hasMatch(email)) {
       _showMessage('Please enter your valid email address first.');
@@ -134,18 +134,13 @@ class _LoginPageState extends State<LoginPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // App logo
-                    Container(
-                      height: 60,
-                      width: 60,
-                      decoration: BoxDecoration(
-                        color: primary,
-                        borderRadius: BorderRadius.circular(18),
-                      ),
-                      child: const Icon(
-                        Icons.account_balance_wallet_rounded,
-                        color: Colors.white,
-                        size: 30,
+                    SizedBox(
+                      width: 240,
+                      height: 56,
+                      child: Image.asset(
+                        'assets/icons/mizan_app_logo_1024.png',
+                        fit: BoxFit.cover,
+                        alignment: Alignment.center,
                       ),
                     ),
 
@@ -175,7 +170,7 @@ class _LoginPageState extends State<LoginPage> {
                     const SizedBox(height: 38),
 
                     const Text(
-                      'Email address',
+                      'Email or username',
                       style: TextStyle(
                         fontWeight: FontWeight.w600,
                         fontSize: 14,
@@ -185,23 +180,27 @@ class _LoginPageState extends State<LoginPage> {
                     const SizedBox(height: 10),
 
                     TextFormField(
-                      controller: _emailController,
-                      keyboardType: TextInputType.emailAddress,
+                      controller: _identifierController,
+                      keyboardType: TextInputType.text,
                       textInputAction: TextInputAction.next,
-                      autofillHints: const [AutofillHints.email],
+                      autofillHints: const [
+                        AutofillHints.username,
+                        AutofillHints.email,
+                      ],
                       decoration: _inputDecoration(
-                        hint: 'Enter your email',
-                        icon: Icons.email_outlined,
+                        hint: 'Enter your email or username',
+                        icon: Icons.person_outline_rounded,
                       ),
                       validator: (value) {
-                        if (value == null || value.trim().isEmpty) {
-                          return 'Please enter your email';
+                        final identifier = value?.trim() ?? '';
+                        if (identifier.isEmpty) {
+                          return 'Enter your email or username';
                         }
-
-                        if (!RegExp(
-                          r'^[^@]+@[^@]+\.[^@]+$',
-                        ).hasMatch(value.trim())) {
-                          return 'Enter a valid email address';
+                        if (!identifier.contains('@') &&
+                            !RegExp(
+                              r'^[a-zA-Z0-9._-]{3,30}$',
+                            ).hasMatch(identifier)) {
+                          return 'Enter a valid username or email address';
                         }
 
                         return null;
@@ -321,7 +320,7 @@ class _LoginPageState extends State<LoginPage> {
 
                     const Center(
                       child: Text(
-                        'SECURE ACCESS • CASHLY',
+                        'SECURE ACCESS • MIZAN',
                         style: TextStyle(
                           fontSize: 11,
                           letterSpacing: 1.5,

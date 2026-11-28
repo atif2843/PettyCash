@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/sync/cashly_sync_service.dart';
+import '../../../core/widgets/responsive_content.dart';
 import '../../../core/widgets/refreshable_message.dart';
 
 import '../../requests/widgets/request_status_badge.dart';
@@ -235,242 +236,258 @@ class _ExpensesPageState extends State<ExpensesPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF7F7F7),
-      body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 18, 20, 14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              _showReviewQueue
-                                  ? 'Expense reviews'
-                                  : 'My expenses',
-                              style: const TextStyle(
-                                fontSize: 26,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: -0.8,
-                                color: ink,
+      body: ResponsiveContent(
+        child: SafeArea(
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 18, 20, 14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                _showReviewQueue
+                                    ? 'Expense reviews'
+                                    : 'My expenses',
+                                style: const TextStyle(
+                                  fontSize: 26,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: -0.8,
+                                  color: ink,
+                                ),
+                              ),
+                              SizedBox(height: 5),
+                              Text(
+                                _showReviewQueue
+                                    ? 'Review expense reports submitted by your team'
+                                    : 'Track your petty cash expenses',
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: Color(0xFF888888),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (widget.canCreateExpenses && !_showReviewQueue)
+                          SizedBox(
+                            height: 46,
+                            child: FilledButton.icon(
+                              onPressed: _create,
+                              icon: const Icon(Icons.add_rounded, size: 19),
+                              label: const Text('New'),
+                              style: FilledButton.styleFrom(
+                                backgroundColor: ink,
+                                foregroundColor: Colors.white,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 15,
+                                ),
                               ),
                             ),
-                            SizedBox(height: 5),
-                            Text(
-                              _showReviewQueue
-                                  ? 'Review expense reports submitted by your team'
-                                  : 'Track your petty cash expenses',
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: Color(0xFF888888),
-                              ),
+                          ),
+                      ],
+                    ),
+                    if (widget.canCreateExpenses &&
+                        widget.canReviewReports) ...[
+                      const SizedBox(height: 14),
+                      SegmentedButton<bool>(
+                        segments: const [
+                          ButtonSegment(
+                            value: false,
+                            label: Text('My expenses'),
+                          ),
+                          ButtonSegment(
+                            value: true,
+                            label: Text('Team reviews'),
+                          ),
+                        ],
+                        selected: {_showReviewQueue},
+                        onSelectionChanged: (selection) =>
+                            _switchMode(selection.first),
+                        style: ButtonStyle(
+                          visualDensity: VisualDensity.compact,
+                          textStyle: WidgetStateProperty.all(
+                            const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
                             ),
-                          ],
+                          ),
                         ),
                       ),
-                      if (widget.canCreateExpenses && !_showReviewQueue)
-                        SizedBox(
-                          height: 46,
-                          child: FilledButton.icon(
-                            onPressed: _create,
-                            icon: const Icon(Icons.add_rounded, size: 19),
-                            label: const Text('New'),
-                            style: FilledButton.styleFrom(
-                              backgroundColor: ink,
-                              foregroundColor: Colors.white,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 15,
-                              ),
-                            ),
-                          ),
-                        ),
                     ],
-                  ),
-                  if (widget.canCreateExpenses && widget.canReviewReports) ...[
-                    const SizedBox(height: 14),
-                    SegmentedButton<bool>(
-                      segments: const [
-                        ButtonSegment(value: false, label: Text('My expenses')),
-                        ButtonSegment(value: true, label: Text('Team reviews')),
-                      ],
-                      selected: {_showReviewQueue},
-                      onSelectionChanged: (selection) =>
-                          _switchMode(selection.first),
-                      style: ButtonStyle(
-                        visualDensity: VisualDensity.compact,
-                        textStyle: WidgetStateProperty.all(
-                          const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
+                    const SizedBox(height: 18),
+                    TextField(
+                      onChanged: (value) =>
+                          setState(() => _search = value.trim()),
+                      decoration: InputDecoration(
+                        hintText: _showReviewQueue
+                            ? 'Search employee or expense'
+                            : 'Search expenses',
+                        prefixIcon: const Icon(Icons.search_rounded),
+                        filled: true,
+                        fillColor: Colors.white,
+                        contentPadding: const EdgeInsets.symmetric(
+                          vertical: 14,
+                        ),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(15),
+                          borderSide: const BorderSide(
+                            color: Color(0xFFEAEAEA),
                           ),
                         ),
+                        enabledBorder: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(15),
+                          borderSide: const BorderSide(
+                            color: Color(0xFFEAEAEA),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    SizedBox(
+                      height: 38,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        itemCount: _filters.length,
+                        separatorBuilder: (_, _) => const SizedBox(width: 8),
+                        itemBuilder: (context, index) {
+                          final item = _filters[index];
+                          final selected = item == _filter;
+                          return ChoiceChip(
+                            label: Text(item),
+                            selected: selected,
+                            onSelected: (_) => setState(() => _filter = item),
+                            selectedColor: ink,
+                            backgroundColor: Colors.white,
+                            labelStyle: TextStyle(
+                              color: selected ? Colors.white : ink,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
+                            side: BorderSide(
+                              color: selected ? ink : const Color(0xFFE5E5E5),
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(30),
+                            ),
+                            showCheckmark: false,
+                          );
+                        },
                       ),
                     ),
                   ],
-                  const SizedBox(height: 18),
-                  TextField(
-                    onChanged: (value) =>
-                        setState(() => _search = value.trim()),
-                    decoration: InputDecoration(
-                      hintText: _showReviewQueue
-                          ? 'Search employee or expense'
-                          : 'Search expenses',
-                      prefixIcon: const Icon(Icons.search_rounded),
-                      filled: true,
-                      fillColor: Colors.white,
-                      contentPadding: const EdgeInsets.symmetric(vertical: 14),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(15),
-                        borderSide: const BorderSide(color: Color(0xFFEAEAEA)),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(15),
-                        borderSide: const BorderSide(color: Color(0xFFEAEAEA)),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  SizedBox(
-                    height: 38,
-                    child: ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      itemCount: _filters.length,
-                      separatorBuilder: (_, _) => const SizedBox(width: 8),
-                      itemBuilder: (context, index) {
-                        final item = _filters[index];
-                        final selected = item == _filter;
-                        return ChoiceChip(
-                          label: Text(item),
-                          selected: selected,
-                          onSelected: (_) => setState(() => _filter = item),
-                          selectedColor: ink,
-                          backgroundColor: Colors.white,
-                          labelStyle: TextStyle(
-                            color: selected ? Colors.white : ink,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                          ),
-                          side: BorderSide(
-                            color: selected ? ink : const Color(0xFFE5E5E5),
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(30),
-                          ),
-                          showCheckmark: false,
-                        );
-                      },
-                    ),
-                  ),
-                ],
+                ),
               ),
-            ),
-            Expanded(
-              child: FutureBuilder<List<Map<String, dynamic>>>(
-                future: _future,
-                builder: (context, snapshot) {
-                  if (snapshot.connectionState == ConnectionState.waiting &&
-                      !snapshot.hasData) {
-                    return const Center(
-                      child: CircularProgressIndicator(color: ink),
-                    );
-                  }
-                  if (snapshot.hasError) {
-                    return RefreshableMessage(
-                      onRefresh: _refresh,
-                      child: _MessageState(
-                        icon: Icons.cloud_off_outlined,
-                        title: 'Could not load expenses',
-                        message: _friendlyError(snapshot.error),
-                        actionLabel: 'Try again',
-                        onAction: _refresh,
-                      ),
-                    );
-                  }
+              Expanded(
+                child: FutureBuilder<List<Map<String, dynamic>>>(
+                  future: _future,
+                  builder: (context, snapshot) {
+                    if (snapshot.connectionState == ConnectionState.waiting &&
+                        !snapshot.hasData) {
+                      return const Center(
+                        child: CircularProgressIndicator(color: ink),
+                      );
+                    }
+                    if (snapshot.hasError) {
+                      return RefreshableMessage(
+                        onRefresh: _refresh,
+                        child: _MessageState(
+                          icon: Icons.cloud_off_outlined,
+                          title: 'Could not load expenses',
+                          message: _friendlyError(snapshot.error),
+                          actionLabel: 'Try again',
+                          onAction: _refresh,
+                        ),
+                      );
+                    }
 
-                  final reports =
-                      snapshot.data ?? const <Map<String, dynamic>>[];
-                  final filtered = reports.where((report) {
-                    final status = (report['status'] ?? 'draft').toString();
-                    final lines = report['lines'] as List? ?? const [];
-                    final description = lines.isEmpty
-                        ? 'Expense report'
-                        : ((lines.first as Map)['description'] ?? '')
-                              .toString();
-                    final query = _search.toLowerCase();
-                    final submitter = (report['submitter_name'] ?? '')
-                        .toString()
-                        .toLowerCase();
-                    final matchesSearch =
-                        query.isEmpty ||
-                        description.toLowerCase().contains(query) ||
-                        submitter.contains(query) ||
-                        _date(
-                          report['created_at'],
-                        ).toLowerCase().contains(query);
-                    return _matchesFilter(status) && matchesSearch;
-                  }).toList();
+                    final reports =
+                        snapshot.data ?? const <Map<String, dynamic>>[];
+                    final filtered = reports.where((report) {
+                      final status = (report['status'] ?? 'draft').toString();
+                      final lines = report['lines'] as List? ?? const [];
+                      final description = lines.isEmpty
+                          ? 'Expense report'
+                          : ((lines.first as Map)['description'] ?? '')
+                                .toString();
+                      final query = _search.toLowerCase();
+                      final submitter = (report['submitter_name'] ?? '')
+                          .toString()
+                          .toLowerCase();
+                      final matchesSearch =
+                          query.isEmpty ||
+                          description.toLowerCase().contains(query) ||
+                          submitter.contains(query) ||
+                          _date(
+                            report['created_at'],
+                          ).toLowerCase().contains(query);
+                      return _matchesFilter(status) && matchesSearch;
+                    }).toList();
 
-                  if (reports.isEmpty) {
-                    return RefreshableMessage(
+                    if (reports.isEmpty) {
+                      return RefreshableMessage(
+                        onRefresh: _refresh,
+                        child: _MessageState(
+                          icon: Icons.receipt_long_outlined,
+                          title: _showReviewQueue
+                              ? 'No expense reports to review'
+                              : 'No expenses yet',
+                          message: _showReviewQueue
+                              ? 'Submitted employee expense reports will appear here.'
+                              : widget.canCreateExpenses
+                              ? 'Add your first expense after cash has been disbursed to you.'
+                              : 'Your expense reports will appear here.',
+                          actionLabel:
+                              !_showReviewQueue && widget.canCreateExpenses
+                              ? 'Add expense'
+                              : null,
+                          onAction:
+                              !_showReviewQueue && widget.canCreateExpenses
+                              ? _create
+                              : null,
+                        ),
+                      );
+                    }
+                    if (filtered.isEmpty) {
+                      return RefreshableMessage(
+                        onRefresh: _refresh,
+                        child: const _MessageState(
+                          icon: Icons.search_off_rounded,
+                          title: 'No matching expenses',
+                          message: 'Try another search or status filter.',
+                        ),
+                      );
+                    }
+
+                    return RefreshIndicator(
                       onRefresh: _refresh,
-                      child: _MessageState(
-                        icon: Icons.receipt_long_outlined,
-                        title: _showReviewQueue
-                            ? 'No expense reports to review'
-                            : 'No expenses yet',
-                        message: _showReviewQueue
-                            ? 'Submitted employee expense reports will appear here.'
-                            : widget.canCreateExpenses
-                            ? 'Add your first expense after cash has been disbursed to you.'
-                            : 'Your expense reports will appear here.',
-                        actionLabel:
-                            !_showReviewQueue && widget.canCreateExpenses
-                            ? 'Add expense'
-                            : null,
-                        onAction: !_showReviewQueue && widget.canCreateExpenses
-                            ? _create
-                            : null,
+                      color: ink,
+                      child: ListView.separated(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
+                        itemCount: filtered.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 11),
+                        itemBuilder: (context, index) => _ExpenseReportCard(
+                          report: filtered[index],
+                          currencyCode: _currencyCode,
+                          onTap: () => _open(filtered[index]),
+                        ),
                       ),
                     );
-                  }
-                  if (filtered.isEmpty) {
-                    return RefreshableMessage(
-                      onRefresh: _refresh,
-                      child: const _MessageState(
-                        icon: Icons.search_off_rounded,
-                        title: 'No matching expenses',
-                        message: 'Try another search or status filter.',
-                      ),
-                    );
-                  }
-
-                  return RefreshIndicator(
-                    onRefresh: _refresh,
-                    color: ink,
-                    child: ListView.separated(
-                      physics: const AlwaysScrollableScrollPhysics(),
-                      padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
-                      itemCount: filtered.length,
-                      separatorBuilder: (_, _) => const SizedBox(height: 11),
-                      itemBuilder: (context, index) => _ExpenseReportCard(
-                        report: filtered[index],
-                        currencyCode: _currencyCode,
-                        onTap: () => _open(filtered[index]),
-                      ),
-                    ),
-                  );
-                },
+                  },
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
